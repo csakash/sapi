@@ -107,28 +107,40 @@ describe("SDLC-5 / GW-2: GitHub workflows are locked down", () => {
 });
 
 describe("SDLC-6 / GW-2: dependencies are locked and pinned", () => {
-  const pkg = JSON.parse(read("package.json"));
-  const lock = read("bun.lock");
+  // sapi itself, and the SDK examples in examples/node.
+  for (const dir of ["", "examples/node/"]) {
+    const pkg = JSON.parse(read(`${dir}package.json`));
+    const lock = read(`${dir}bun.lock`);
 
-  test("every dependency is pinned to an exact version", () => {
-    const all = { ...pkg.dependencies, ...pkg.devDependencies } as Record<string, string>;
-    expect(Object.keys(all).length).toBeGreaterThan(0);
-    for (const [name, range] of Object.entries(all)) {
-      expect({ name, range }).toEqual({ name, range: expect.stringMatching(/^\d+\.\d+\.\d+([-+][\w.]+)?$/) });
+    test(`every dependency is pinned to an exact version (${dir || "sapi"})`, () => {
+      const all = { ...pkg.dependencies, ...pkg.devDependencies } as Record<string, string>;
+      expect(Object.keys(all).length).toBeGreaterThan(0);
+      for (const [name, range] of Object.entries(all)) {
+        expect({ name, range }).toEqual({ name, range: expect.stringMatching(/^\d+\.\d+\.\d+([-+][\w.]+)?$/) });
+      }
+    });
+
+    test(`every locked package carries an integrity hash (${dir || "sapi"})`, () => {
+      const entries = [...lock.matchAll(/^\s{4}"([^"]+)": \["[^"]+@[^"]+", "[^"]*", \{.*?\}, "([^"]*)"\]/gm)];
+      expect(entries.length).toBeGreaterThan(0);
+      for (const [, name, integrity] of entries) {
+        expect({ name, integrity }).toEqual({ name, integrity: expect.stringMatching(/^sha512-/) });
+      }
+    });
+
+    test(`Bun refuses package versions younger than 7 days (${dir || "sapi"})`, () => {
+      const m = read(`${dir}bunfig.toml`).match(/^minimumReleaseAge\s*=\s*(\d+)/m);
+      expect(Number(m?.[1])).toBeGreaterThanOrEqual(7 * 24 * 3600);
+    });
+  }
+
+  test("the Python examples' requirements are exact versions, each with a hash", () => {
+    const text = read("examples/python/requirements.txt").replace(/\\\n\s*/g, " ");
+    const reqs = text.split("\n").filter((l) => l.trim() && !l.trimStart().startsWith("#"));
+    expect(reqs.length).toBeGreaterThan(0);
+    for (const line of reqs) {
+      expect(line).toMatch(/^[A-Za-z0-9._-]+(\[[\w,]+\])?==[\w.+-]+(\s*;[^-]*)?(\s+--hash=sha256:[0-9a-f]{64})+\s*$/);
     }
-  });
-
-  test("every locked package carries an integrity hash", () => {
-    const entries = [...lock.matchAll(/^\s{4}"([^"]+)": \["[^"]+@[^"]+", "[^"]*", \{.*?\}, "([^"]*)"\]/gm)];
-    expect(entries.length).toBeGreaterThan(0);
-    for (const [, name, integrity] of entries) {
-      expect({ name, integrity }).toEqual({ name, integrity: expect.stringMatching(/^sha512-/) });
-    }
-  });
-
-  test("Bun refuses package versions younger than 7 days", () => {
-    const m = read("bunfig.toml").match(/^minimumReleaseAge\s*=\s*(\d+)/m);
-    expect(Number(m?.[1])).toBeGreaterThanOrEqual(7 * 24 * 3600);
   });
 
   test("Renovate waits at least 7 days before proposing a new release", () => {

@@ -55,6 +55,10 @@ endpoints, in a throwaway gateway that leaves your config and logs alone):
 bun scripts/e2e/real-chatgpt.ts
 ```
 
+To check a client key with every SDK sapi supports (openai-python and openai-node, the Anthropic
+Python and TypeScript SDKs, LangChain and the Vercel AI SDK), run the programs in
+[examples/](examples/README.md): about 16 tiny calls, each printing PASS or FAIL.
+
 sapi is not affiliated with Anthropic or OpenAI. Their names describe compatibility only.
 
 ## What it will do
