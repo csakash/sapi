@@ -6,7 +6,7 @@ import type { RequestResponse, RequestRow, SwitchState } from "../types.ts";
 import { api, hasSession, onUnauthorized, parseCode, seg, signIn, signOut } from "./api.ts";
 import { hideTip } from "./components.ts";
 import { ctx } from "./ctx.ts";
-import { byId, type Kid, put } from "./dom.ts";
+import { byId, h, type Kid, put } from "./dom.ts";
 import { num, uptime } from "./format.ts";
 import { LiveStream } from "./live.ts";
 import { isTab, state, str, TABS, type Tab } from "./state.ts";
@@ -30,6 +30,14 @@ const VIEWS: Record<Tab, (v: HTMLElement) => void> = {
   requests: renderRequests,
   clients: renderClients,
   providers: renderProviders,
+};
+
+/** Each section opens with its name and one plain sentence. */
+const TITLES: Record<Tab, readonly [string, string]> = {
+  overview: ["Overview", "How your subscriptions and apps are doing."],
+  requests: ["Requests", "Every call your apps made through sapi. Prompts and replies are never stored."],
+  clients: ["Clients", "Your apps, their keys and their budgets."],
+  providers: ["Providers & security", "Your subscriptions, kill switches, safety checks and alerts."],
 };
 
 const REFRESH_MS = 30_000;
@@ -90,7 +98,8 @@ function render(): void {
   hideTip();
   state.chartHover = false;
   const v = byId("view");
-  v.replaceChildren();
+  const [title, sub] = TITLES[state.tab];
+  v.replaceChildren(h("h2", { class: "page-title" }, title), h("p", { class: "page-sub" }, sub));
   VIEWS[state.tab](v);
 }
 

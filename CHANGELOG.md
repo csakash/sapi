@@ -53,6 +53,15 @@ customers.
   apps", and explains SAPI (Subscription API) for newcomers: what it is and why, a diagram,
   what you need, a step-by-step quick start (including a `sapi` shortcut, since there's no installer
   yet), the models and endpoints, everyday commands, the dashboard, fair use, privacy and status.
+- The dashboard has a new look, light theme only: warm paper, white cards and pastel panels, a
+  serif for headings and numbers, pill-shaped controls, a side menu with icons on wide screens, a
+  title and one plain sentence at the top of each section, and the landing page's painted sky on the
+  sign-in screen. Every feature stays; dark mode is gone. Fonts are the system's own, so the
+  dashboard still loads nothing from elsewhere.
+- `site/`: the website at https://sapi.motiontic.com, static files served by Cloudflare Workers:
+  the landing page and a clickable dashboard demo with sample data at `/demo/`. Fonts are served
+  from the site itself, the only script is the demo's own file, and a strict Content-Security-Policy
+  is sent on every page; `test/unit/site.test.ts` checks all of it. No analytics.
 
 ### Removed
 - GitHub Actions workflows (CI, CodeQL, gitleaks, dependency review, Scorecard, ARI-42 gate), at

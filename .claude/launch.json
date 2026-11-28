@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "site",
+      "runtimeExecutable": "wrangler",
+      "runtimeArgs": ["dev", "--config", "site/wrangler.jsonc", "--port", "8799", "--ip", "127.0.0.1"],
+      "port": 8799
+    }
+  ]
+}
