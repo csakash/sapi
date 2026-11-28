@@ -43,6 +43,15 @@ customers.
   rate limits, usage limits, bad keys, refused cross-site requests, failed dashboard sign-ins,
   request spikes, new SDK fingerprints, an unsafe Claude start and log tampering. Refused
   Host/Origin requests are now recorded (throttled). `scripts/e2e/dashboard-demo.ts`.
+- `examples/`: one small program per supported SDK (openai-python, openai-node, Anthropic Python
+  and TypeScript, LangChain, Vercel AI SDK) and `examples/run.sh` to run them all with a client
+  key. Their SDKs are locked like sapi's own: exact versions with hashes, at least 7 days old,
+  checked by `test/unit/repo-policy.test.ts`.
+
+### Changed
+- The README now explains SAPI (Subscription API) for newcomers: what it is and why, a diagram,
+  what you need, a step-by-step quick start (including a `sapi` shortcut, since there's no installer
+  yet), the models and endpoints, everyday commands, the dashboard, fair use, privacy and status.
 
 ### Removed
 - GitHub Actions workflows (CI, CodeQL, gitleaks, dependency review, Scorecard, ARI-42 gate), at

@@ -58,6 +58,9 @@ bun run ci           # everything that must pass before a push (there is no host
   `scripts/e2e/real-claude.ts`, `real-chatgpt.ts` and `dashboard-demo.ts` (end-to-end against a real subscription),
   `scripts/build-ui.ts` (the dashboard bundle), `scripts/phase0/` probes,
   `docs/` findings and design notes.
+- `examples/`: one program per supported SDK against a running sapi, with its own locked
+  dependencies (`examples/node/bun.lock`, `examples/python/requirements.txt` with hashes). They
+  read the key from the environment; never write a key into them.
 - Tests that start a gateway bind loopback ports; a sandboxed shell may need local binding allowed.
 - `ARI42.md` is the security record. Update it in the same change as the code it describes.
 

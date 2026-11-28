@@ -1,0 +1,7 @@
+# The same install rules as the project's own bunfig.toml.
+
+[install]
+# Install with `bun install --frozen-lockfile`, so lockfile changes are deliberate.
+exact = true
+# Refuse package versions published less than 7 days ago (ARI-42 SDLC-6). Seconds; Bun 1.3+.
+minimumReleaseAge = 604800
