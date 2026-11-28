@@ -72,6 +72,16 @@ const MIGRATIONS: string[] = [
    CREATE TRIGGER requests_no_update BEFORE UPDATE ON requests BEGIN SELECT RAISE(ABORT, 'requests are append-only'); END;
    CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT, 'events are append-only'); END;
    PRAGMA user_version = 1;`,
+  // Phase 4: one-time dashboard sign-in codes (hashes only), and indexes for the dashboard's
+  // time-range queries.
+  `CREATE TABLE admin_codes (
+     code_hash TEXT PRIMARY KEY,
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL
+   );
+   CREATE INDEX requests_time ON requests(received_at);
+   CREATE INDEX events_kind_time ON events(kind, at);
+   PRAGMA user_version = 2;`,
 ];
 
 /**
@@ -158,16 +168,16 @@ function migrate(db: Db): void {
  * Append a row to a hash-chained table inside one transaction (bun:sqlite is synchronous, so
  * appends from one process never interleave).
  */
-export function appendChained(db: Db, table: keyof typeof CHAINED, fields: Record<string, unknown>): void {
+export function appendChained(db: Db, table: keyof typeof CHAINED, fields: Record<string, unknown>): number {
   const t = CHAINED[table];
   for (const k of Object.keys(fields)) if (!t.columns.includes(k)) throw new Error(`${table} has no column ${k}`);
   const insert = db.prepare(t.insert);
-  db.transaction(() => {
+  return db.transaction(() => {
     const last = db.query(t.last).get() as { row_hash: string } | null;
     const prev = last?.row_hash ?? GENESIS;
     const values = t.columns.map((c) => normalise(fields[c]));
     const hashed = Object.fromEntries(t.columns.map((c, i) => [c, values[i]]));
-    insert.run(...(values as never[]), prev, rowHash(prev, hashed));
+    return Number(insert.run(...(values as never[]), prev, rowHash(prev, hashed)).lastInsertRowid);
   })();
 }
 
@@ -182,4 +192,19 @@ function normalise(v: unknown): string | number | null {
 /** Events: admin actions, kill switches, blocked egress, auth failures. Details must be metadata only. */
 export function recordEvent(db: Db, kind: string, detail: Record<string, unknown> = {}): void {
   appendChained(db, "events", { at: Date.now(), kind, detail_json: canonicalJson(detail) });
+  for (const fn of eventListeners) {
+    try {
+      fn(kind);
+    } catch {
+      // listeners are best-effort (the live dashboard feed)
+    }
+  }
+}
+
+const eventListeners = new Set<(kind: string) => void>();
+
+/** Hear about every event this process records (the dashboard's live alert count). */
+export function onEventRecorded(fn: (kind: string) => void): () => void {
+  eventListeners.add(fn);
+  return () => eventListeners.delete(fn);
 }

@@ -45,6 +45,8 @@ export class Gateway {
   private switches: SwitchTarget[] = [];
   private poller: ReturnType<typeof setInterval> | null = null;
   private authFailures = { count: 0, lastEventAt: 0 };
+  private readonly requestListeners = new Set<(seq: number) => void>();
+  private readonly switchListeners = new Set<(s: SwitchTarget[]) => void>();
 
   constructor(private readonly o: GatewayOptions) {
     const { cfg } = o;
@@ -58,6 +60,31 @@ export class Gateway {
 
   get db(): Db {
     return this.o.db;
+  }
+
+  get cfg(): Config {
+    return this.o.cfg;
+  }
+
+  /** The kill switches that are on right now. */
+  get paused(): SwitchTarget[] {
+    return this.switches;
+  }
+
+  providerIds(): ProviderId[] {
+    return [...this.o.adapters.keys()];
+  }
+
+  /** Hear about every metered request (by its seq), e.g. for the dashboard's live feed. */
+  onRequest(fn: (seq: number) => void): () => void {
+    this.requestListeners.add(fn);
+    return () => this.requestListeners.delete(fn);
+  }
+
+  /** Hear about kill-switch changes, from this process or another (`sapi pause`). */
+  onSwitches(fn: (s: SwitchTarget[]) => void): () => void {
+    this.switchListeners.add(fn);
+    return () => this.switchListeners.delete(fn);
   }
 
   adapter(id: ProviderId): ProviderAdapter | undefined {
@@ -76,9 +103,18 @@ export class Gateway {
 
   /** Re-read the switches and stop any in-flight request they now cover. */
   refreshSwitches(): void {
+    const before = JSON.stringify(this.switches);
     this.switches = pausedSwitches(this.o.db);
     const n = this.inflight.enforce(this.switches);
     if (n > 0) log("warn", "kill switch stopped in-flight requests", { stopped: n });
+    if (JSON.stringify(this.switches) !== before)
+      for (const fn of this.switchListeners) {
+        try {
+          fn(this.switches);
+        } catch {
+          // listeners are best-effort
+        }
+      }
   }
 
   authenticate(req: Request): Client {
@@ -174,10 +210,19 @@ export class Gateway {
       headers: req.headers,
     };
     const finishMeter = (patch: Partial<RequestRecord>) => {
+      let seq: number;
       try {
-        recordRequest(this.o.db, { ...meter, ...patch, totalMs: Math.round(performance.now() - t0) });
+        seq = recordRequest(this.o.db, { ...meter, ...patch, totalMs: Math.round(performance.now() - t0) });
       } catch (e) {
         log("error", "meter write failed", { error: (e as Error).message });
+        return;
+      }
+      for (const fn of this.requestListeners) {
+        try {
+          fn(seq);
+        } catch {
+          // listeners are best-effort
+        }
       }
     };
 

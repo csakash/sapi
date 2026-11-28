@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>sapi dashboard</title>
+<link rel="stylesheet" href="/ui/app.css">
+<script type="module" src="/ui/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">sapi</div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Sections" hidden>
+    <button type="button" role="tab" data-tab="overview" aria-controls="view">Overview</button>
+    <button type="button" role="tab" data-tab="requests" aria-controls="view">Requests</button>
+    <button type="button" role="tab" data-tab="clients" aria-controls="view">Clients</button>
+    <button type="button" role="tab" data-tab="providers" aria-controls="view">Providers &amp; security</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="srv" id="srv" hidden><span class="pulse"></span><span id="srv-text"></span></div>
+  <button type="button" class="pill alerts-pill" id="alerts-pill" title="Open Providers &amp; security" hidden></button>
+  <button type="button" class="signout" id="signout" hidden>Sign out</button>
+</header>
+<main class="wrap" id="view"></main>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="overlay" id="overlay" hidden></div>
+<aside class="drawer" id="drawer" hidden tabindex="-1" aria-label="Request details"></aside>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-label="Dialog" tabindex="-1"></div>
+</body>
+</html>

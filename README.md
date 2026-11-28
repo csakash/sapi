@@ -5,13 +5,14 @@ and ChatGPT subscriptions. Point your app's `base_url` at `http://127.0.0.1:8787
 key, and sapi routes the call to the right subscription, then shows which app used what and how
 close you are to each limit.
 
-> **Status: Phase 3 (ChatGPT and the other entry points).** Text chat through your Claude
-> subscription works on macOS, with guided setup, a background service, `doctor`, `connect` and
-> `uninstall`. ChatGPT works too (Sign in with ChatGPT, checked against a real plan), and so do the
-> OpenAI Responses and Anthropic Messages endpoints. There are no published binaries yet, and the
-> dashboard comes later. Notes:
-> [Phase 0](docs/phase0-findings.md), [Phase 1](docs/phase1-notes.md),
-> [Phase 2](docs/phase2-notes.md), [Phase 3](docs/phase3-notes.md).
+> **Status: Phase 4 (dashboard, limits, alerts).** Text chat through your Claude subscription
+> works on macOS, with guided setup, a background service, `doctor`, `connect` and `uninstall`.
+> ChatGPT works too (Sign in with ChatGPT, checked against a real plan), and so do the OpenAI
+> Responses and Anthropic Messages endpoints. The dashboard shows limits with a burn-rate
+> projection, requests, keys, kill switches and alerts. There are no published binaries yet.
+> Notes: [Phase 0](docs/phase0-findings.md), [Phase 1](docs/phase1-notes.md),
+> [Phase 2](docs/phase2-notes.md), [Phase 3](docs/phase3-notes.md),
+> [Phase 4](docs/phase4-notes.md).
 
 ## Try it from source
 
@@ -29,7 +30,9 @@ export OPENAI_API_KEY=sk-sapi-…      # shown once
 ```
 
 Then `sapi doctor` checks everything (each problem with its fix), and `sapi connect my-app` prints
-copy-paste setup for curl, OpenAI Python and Node, LangChain and the Vercel AI SDK. Models are
+copy-paste setup for curl, OpenAI Python and Node, LangChain and the Vercel AI SDK. `sapi
+dashboard` opens the dashboard with a one-time sign-in link ([docs/dashboard.md](docs/dashboard.md)),
+and `sapi alerts` lists abnormal use in the terminal. Models are
 aliases from the config (`haiku`, `sonnet`, `opus` by default; `gpt` and `auto` once ChatGPT is
 set up). Besides `/v1/chat/completions`, sapi serves `/v1/responses` (OpenAI Responses, stateless)
 and `/v1/messages` (Anthropic Messages: point the Anthropic SDK's `baseURL` at

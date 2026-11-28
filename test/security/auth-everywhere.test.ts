@@ -49,8 +49,12 @@ test("each door answers a missing key in its own format", async () => {
   });
 });
 
-test("the admin surface is refused without the admin session", async () => {
-  for (const path of ["/", "/api", "/api/live"]) expect((await gw.get(path)).status).toBe(403);
+test("the admin API is refused without the admin session; the page itself holds no data", async () => {
+  for (const path of ["/api", "/api/live", "/api/overview", "/api/clients", "/api/requests", "/api/alerts"])
+    expect({ path, status: (await gw.get(path)).status }).toEqual({ path, status: 401 });
+  const page = await gw.get("/");
+  expect(page.status).toBe(200);
+  expect(page.headers.get("content-type")).toStartWith("text/html");
 });
 
 test("unknown paths are 404, not an open door", async () => {

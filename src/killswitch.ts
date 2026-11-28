@@ -75,6 +75,12 @@ export class InFlightRegistry {
     this.items.delete(id);
   }
 
+  countForProvider(provider: string): number {
+    let n = 0;
+    for (const it of this.items.values()) if (it.provider === provider) n++;
+    return n;
+  }
+
   countForClient(clientId: string): number {
     let n = 0;
     for (const it of this.items.values()) if (it.clientId === clientId) n++;

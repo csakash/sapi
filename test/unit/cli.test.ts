@@ -31,6 +31,31 @@ describe("cli", () => {
     expect(await run(["--version"])).toEqual({ code: 0, out: pkg.version });
   });
 
+  test("alerts lists abnormal use and dismissals hide it", async () => {
+    expect(await run(["alerts"])).toEqual({ code: 0, out: "No alerts in the last 7 days." });
+    await run(["pause"]);
+    await run(["resume"]);
+    const listed = await run(["alerts"]);
+    expect(listed.code).toBe(0);
+    expect(listed.out).toContain("Kill switch used");
+    expect(listed.out).toContain("Everything was paused from the command line");
+    const json = JSON.parse((await run(["alerts", "--json"])).out);
+    expect(json.alerts[0]).toMatchObject({ rule: "kill_switch", severity: "warning" });
+  });
+
+  test("dashboard says so when sapi isn't running", async () => {
+    const { mkdirSync, writeFileSync, rmSync: rm } = await import("node:fs");
+    const cfgFile = join(root, "config", "config.toml");
+    mkdirSync(join(root, "config"), { recursive: true, mode: 0o700 });
+    // Port 9 (discard): nothing listens there, whatever else runs on this machine.
+    writeFileSync(cfgFile, 'listen = "127.0.0.1:9"\n', { mode: 0o600 });
+    try {
+      expect((await run(["dashboard", "--no-open"])).code).toBe(1);
+    } finally {
+      rm(cfgFile, { force: true });
+    }
+  });
+
   test("--help names the project and the non-affiliation notice", async () => {
     const { code, out } = await run(["--help"]);
     expect(code).toBe(0);

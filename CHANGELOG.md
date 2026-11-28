@@ -34,6 +34,15 @@ customers.
   Messages), with errors in each caller's format. `auto` routing across providers; `[chatgpt]`
   timeouts and concurrency. Contract tests with the Anthropic SDK and openai-node and -python
   Responses.
+- Phase 4: the dashboard. `sapi dashboard` opens it with a one-time sign-in link (the session is an
+  HttpOnly, SameSite=Strict cookie plus a CSRF token). Overview with each subscription's windows
+  and a burn-rate projection, request and token totals, time to first token, requests by client,
+  errors by kind and a live feed; the request log with a per-request drawer; clients and keys (add,
+  rotate, disable, budgets); providers with kill switches, security posture checks, alerts and the
+  egress allowlist. `sapi alerts` lists the same alerts: blocked egress, kill switches, budget halts,
+  rate limits, usage limits, bad keys, refused cross-site requests, failed dashboard sign-ins,
+  request spikes, new SDK fingerprints, an unsafe Claude start and log tampering. Refused
+  Host/Origin requests are now recorded (throttled). `scripts/e2e/dashboard-demo.ts`.
 
 ### Removed
 - GitHub Actions workflows (CI, CodeQL, gitleaks, dependency review, Scorecard, ARI-42 gate), at
@@ -42,6 +51,8 @@ customers.
   gate, gitleaks and the sign-off check.
 
 ### AI changes
+- The dashboard (Phase 4) adds no provider, model, host or tool. It shows request metadata in a
+  browser on loopback; prompts and replies are still never stored.
 - Provider `chatgpt-sub`: the ChatGPT subscription through Sign in with ChatGPT. sapi itself (no
   child process) calls `https://api.openai.com/v1/responses` with `store: false`, and
   `auth.openai.com` for sign-in, refresh, signing keys and revocation, through a second egress

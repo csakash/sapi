@@ -7,6 +7,8 @@ import { dirname, join, resolve } from "node:path";
 import type { Server } from "bun";
 import type { Config, ProviderId } from "./config.ts";
 import { listenAddress } from "./config.ts";
+import { attachDashboard } from "./dashboard/index.ts";
+import { type DashboardContext, EgressCounter } from "./dashboard/views.ts";
 import { type Db, openDb, recordEvent } from "./db.ts";
 import { guardedFetch } from "./egress-fetch.ts";
 import { type EgressEvent, EgressProxy } from "./egress-proxy.ts";
@@ -122,6 +124,8 @@ export type Running = {
   proxy: EgressProxy;
   /** The ChatGPT provider's egress proxy (sapi's own calls to OpenAI). */
   chatgptProxy: EgressProxy;
+  /** The dashboard's sessions, live feed and counters. */
+  dashboard: DashboardContext;
   launcher: Launcher | null;
   stop: () => Promise<void>;
 };
@@ -140,7 +144,12 @@ export async function startGateway(o: StartOptions): Promise<Running> {
   const db = openDb(paths.dbFile);
 
   const egressThrottle = new Map<string, number>();
+  const egressCounter = new EgressCounter();
   const onEgress = (provider: string) => (e: EgressEvent) => {
+    if (e.kind === "egress_allowed") {
+      egressCounter.noteAllowed(provider, e.host);
+      return;
+    }
     if (e.kind !== "egress_blocked") return;
     const key = `${provider}:${e.host}:${e.port}:${e.reason}`;
     const now = Date.now();
@@ -196,23 +205,41 @@ export async function startGateway(o: StartOptions): Promise<Running> {
   const gateway = new Gateway({ db, cfg, adapters, ...(o.switchPollMs ? { switchPollMs: o.switchPollMs } : {}) });
   gateway.startPolling();
   const { hostname, port } = listenAddress(cfg);
-  const server = serve(gateway, { hostname, port: o.port ?? port, maxBodyBytes: cfg.max_body_bytes });
+  const dashboardHolder: { current: DashboardContext | null } = { current: null };
+  const server = serve(gateway, {
+    hostname,
+    port: o.port ?? port,
+    maxBodyBytes: cfg.max_body_bytes,
+    dashboard: dashboardHolder,
+  });
   recordEvent(db, "gateway_started", {
     version: VERSION,
     launcher: launcher?.name ?? "none",
     confinement: cfg.claude.confinement,
   });
   const host = hostname.includes(":") ? `[${hostname}]` : hostname;
+  const url = `http://${host}:${server.port}`;
+  const dashboard = attachDashboard({
+    gateway,
+    paths,
+    port: server.port!,
+    url,
+    launcherName: launcher?.name ?? null,
+    egress: egressCounter,
+  });
+  dashboardHolder.current = dashboard.ctx;
 
   return {
-    url: `http://${host}:${server.port}`,
+    url,
     server,
     gateway,
     db,
     proxy,
     chatgptProxy,
+    dashboard: dashboard.ctx,
     launcher,
     stop: async () => {
+      dashboard.dispose();
       gateway.stop();
       server.stop(true);
       await proxy.close();

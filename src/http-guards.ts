@@ -14,7 +14,7 @@ export function allowedHosts(port: number): Set<string> {
   return new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
 }
 
-export function checkHostAndOrigin(req: Request, hosts: Set<string>): void {
+export function checkHostAndOrigin(req: Request, hosts: Set<string>, o: { allowNavigation?: boolean } = {}): void {
   const host = (req.headers.get("host") ?? "").toLowerCase();
   if (!hosts.has(host))
     throw new GatewayError("forbidden", "Requests must be addressed to sapi's loopback address (Host header).");
@@ -30,7 +30,11 @@ export function checkHostAndOrigin(req: Request, hosts: Set<string>): void {
     if (!ok) throw new GatewayError("forbidden", "Cross-origin requests are not allowed.");
   }
   const site = req.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin" && site !== "none") {
+  const navigation =
+    o.allowNavigation === true &&
+    req.headers.get("sec-fetch-mode") === "navigate" &&
+    req.headers.get("sec-fetch-dest") === "document";
+  if (site !== null && site !== "same-origin" && site !== "none" && !navigation) {
     throw new GatewayError("forbidden", "Cross-site requests are not allowed.");
   }
 }
@@ -76,8 +80,15 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "cache-control": "no-store",
 };
 
+/**
+ * Add the security headers. A response that set its own Content-Security-Policy (only the
+ * dashboard page and its assets do) keeps it; everything else gets `default-src 'none'`.
+ */
 export function withSecurityHeaders(res: Response): Response {
-  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    if (k === "content-security-policy" && res.headers.has(k)) continue;
+    res.headers.set(k, v);
+  }
   // Never any CORS: a browser page on another origin can't read sapi's responses.
   for (const k of [...res.headers.keys()]) if (k.startsWith("access-control-")) res.headers.delete(k);
   return res;
