@@ -56,11 +56,17 @@ export class EgressProxy {
   private readonly sockets = new Set<Socket>();
   private readonly resolve: Resolver;
   private socketPath?: string;
+  private tcp?: number;
 
   constructor(private readonly opts: EgressProxyOptions) {
     this.allow = new Set(opts.allow.map((h) => normaliseHost(h)).filter((h): h is string => h !== null));
     if (this.allow.size !== opts.allow.length) throw new Error("egress allowlist entries must be plain hostnames");
     this.resolve = opts.resolve ?? defaultResolver;
+  }
+
+  /** The loopback TCP port, once listening (the dashboard demo and tests use it). */
+  get tcpPort(): number | null {
+    return this.tcp ?? null;
   }
 
   get allowlist(): string[] {
@@ -95,6 +101,7 @@ export class EgressProxy {
     });
     const addr = server.address();
     if (!addr || typeof addr === "string") throw new Error("egress proxy failed to bind");
+    this.tcp ??= addr.port;
     return addr.port;
   }
 

@@ -1,4 +1,8 @@
 #!/usr/bin/env bun
+import { spawnSync } from "node:child_process";
+import { userInfo } from "node:os";
+import { dirname } from "node:path";
+import { parseArgs } from "node:util";
 /**
  * sapi command-line entry point.
  *
@@ -6,10 +10,7 @@
  * Phase 2: setup, doctor, connect, service install/uninstall, stop, uninstall.
  * Phase 3: login chatgpt (desktop, --ssh, --export/--import), logout chatgpt.
  */
-import { spawnSync } from "node:child_process";
-import { userInfo } from "node:os";
-import { dirname } from "node:path";
-import { parseArgs } from "node:util";
+import { computeAlerts } from "./alerts.ts";
 import {
   createClient,
   findClientByName,
@@ -19,6 +20,7 @@ import {
   setClientDisabled,
 } from "./auth.ts";
 import { listenAddress, loadConfig, PROVIDERS } from "./config.ts";
+import { alertsCmd, dashboardCmd } from "./dashboard/cli.ts";
 import { openDb } from "./db.ts";
 import { pausedSwitches, type SwitchTarget, setPaused } from "./killswitch.ts";
 import { verifyLogs } from "./meter.ts";
@@ -53,6 +55,8 @@ Running:
   start [--foreground] [--port N]  Start the background service, or run here (127.0.0.1:8787)
   stop                             Stop the background service
   status                           Config, sandbox, Claude sign-in, service, clients, kill switches, logs
+  dashboard [--no-open]            Open the dashboard with a one-time sign-in link (prints it too)
+  alerts [--json]                  Abnormal use in the last 7 days: blocked egress, spikes, bad keys, …
   service install|uninstall|status The background service (launchd agent or systemd user unit)
   login claude                     Sign in sapi's own Claude profile (your normal claude setup is untouched)
   login chatgpt [--ssh] [--port N] Sign in with ChatGPT in the browser; --ssh prints a tunnel for a VM
@@ -257,6 +261,8 @@ async function status(): Promise<Out> {
     lines.push(`clients      ${listClients(db).filter((c) => !c.name.startsWith("sapi-")).length}`);
     const sw = pausedSwitches(db);
     lines.push(`kill switch  ${sw.length ? sw.map((s) => `${s.scope}:${s.target}`).join(", ") : "none on"}`);
+    const alerts = computeAlerts(db);
+    lines.push(`alerts       ${alerts.length ? `${alerts.length} in the last 7 days: sapi alerts` : "none"}`);
     const chain = verifyLogs(db);
     const show = (r: typeof chain.requests) =>
       r.ok ? `ok (${r.rows} rows)` : `BROKEN at row ${r.brokenAtSeq}: ${r.reason}`;
@@ -462,6 +468,11 @@ export async function run(argv: string[]): Promise<Out> {
     if (cmd === "connect") return connectCmd(rest);
     if (cmd === "service") return await serviceCmd(rest);
     if (cmd === "stop") return stopCmd();
+    if (cmd === "alerts") return alertsCmd(rest, resolvePaths());
+    if (cmd === "dashboard") {
+      const { paths, cfg } = ctx();
+      return { code: await dashboardCmd(rest, paths, cfg), out: "" };
+    }
     // These two stream their progress to the terminal themselves.
     if (cmd === "setup") return { code: await setupCmd(rest), out: "" };
     if (cmd === "uninstall") return { code: await uninstallCmd(rest), out: "" };

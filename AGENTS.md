@@ -41,12 +41,22 @@ bun run ci           # everything that must pass before a push (there is no host
 - `src/secrets.ts` (where provider sign-ins live), `src/egress-fetch.ts` (sapi's own outbound
   calls), `src/doors/` (one file per API format, sharing `types.ts`), `src/providers/chatgpt-sub/`
   (Sign in with ChatGPT and the Responses API).
+- `src/dashboard/`: the admin session (`admin.ts`), the admin API (`api.ts`), its numbers and cards
+  (`stats.ts`, `views.ts`), the live feed (`live.ts`), `sapi dashboard` and `sapi alerts`
+  (`cli.ts`), the shared API types (`types.ts`) and the browser code in `ui/`.
+  `ui.generated.ts` is built from `ui/` by `bun scripts/build-ui.ts`: never edit it by hand, and
+  rebuild after any UI change (a test fails otherwise). `src/alerts.ts` (LOG-2 rules) and
+  `src/limits.ts` (usage windows and the projection).
+- The dashboard renders request-derived text (user agents, SDK headers, hosts) as text only:
+  never `innerHTML` or any HTML from data, no inline scripts or styles, nothing loaded from
+  elsewhere. `test/unit/dashboard-ui.test.ts` checks this.
 - `test/unit/`, `test/security/` (ARI-42 security evals; never skip them: `bun run ci` refuses to), `test/contract/`
   (real SDKs against the fake provider and a fake OpenAI), `test/fixtures/` (`fake-openai.ts`).
 - Never read, log or print the ChatGPT tokens; they live only in the secret store, and tests use
   `test/fixtures/fake-openai.ts` instead of a real account.
 - `scripts/install.sh` (checksum-verifying installer), `scripts/build-release.ts`,
-  `scripts/e2e/real-claude.ts` and `real-chatgpt.ts` (end-to-end against a real subscription), `scripts/phase0/` probes,
+  `scripts/e2e/real-claude.ts`, `real-chatgpt.ts` and `dashboard-demo.ts` (end-to-end against a real subscription),
+  `scripts/build-ui.ts` (the dashboard bundle), `scripts/phase0/` probes,
   `docs/` findings and design notes.
 - Tests that start a gateway bind loopback ports; a sandboxed shell may need local binding allowed.
 - `ARI42.md` is the security record. Update it in the same change as the code it describes.

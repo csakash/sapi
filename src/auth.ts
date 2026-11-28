@@ -88,8 +88,11 @@ function toClient(r: ClientRow): Client {
 
 export type NewClient = { name: string; scope?: Scope; budget?: Budget; expiresAt?: number | null };
 
+/** Who made a change: the CLI or the dashboard (recorded with every policy event). */
+export type Actor = "cli" | "dashboard";
+
 /** Create a client and return its key. The key is not stored and can't be shown again. */
-export function createClient(db: Db, input: NewClient): { client: Client; key: string } {
+export function createClient(db: Db, input: NewClient, actor: Actor = "cli"): { client: Client; key: string } {
   if (!CLIENT_NAME_RE.test(input.name)) {
     throw new Error(
       "Client names are 1-48 characters: lowercase letters, digits, '-' and '_', starting with a letter or digit.",
@@ -115,7 +118,7 @@ export function createClient(db: Db, input: NewClient): { client: Client; key: s
     input.expiresAt ?? null,
     now,
   );
-  recordEvent(db, "client_created", { client: id, name: input.name, key_prefix: prefix });
+  recordEvent(db, "client_created", { client: id, name: input.name, key_prefix: prefix, actor });
   return { client: getClient(db, id)!, key };
 }
 
@@ -128,7 +131,7 @@ function uniqueKey(db: Db): { key: string; prefix: string } {
   throw new Error("Couldn't generate a unique key prefix");
 }
 
-export function rotateClientKey(db: Db, name: string): string {
+export function rotateClientKey(db: Db, name: string, actor: Actor = "cli"): string {
   const c = findClientByName(db, name);
   if (!c) throw new Error(`No client named "${name}".`);
   const { key, prefix } = uniqueKey(db);
@@ -137,15 +140,25 @@ export function rotateClientKey(db: Db, name: string): string {
     prefix,
     c.id,
   );
-  recordEvent(db, "client_key_rotated", { client: c.id, key_prefix: prefix });
+  recordEvent(db, "client_key_rotated", { client: c.id, key_prefix: prefix, actor });
   return key;
 }
 
-export function setClientDisabled(db: Db, name: string, disabled: boolean): void {
+export function setClientDisabled(db: Db, name: string, disabled: boolean, actor: Actor = "cli"): void {
   const c = findClientByName(db, name);
   if (!c) throw new Error(`No client named "${name}".`);
   db.query("UPDATE clients SET disabled = ? WHERE id = ?").run(disabled ? 1 : 0, c.id);
-  recordEvent(db, disabled ? "client_disabled" : "client_enabled", { client: c.id });
+  recordEvent(db, disabled ? "client_disabled" : "client_enabled", { client: c.id, actor });
+}
+
+/** Replace a client's budget (validated; an empty object removes every limit). */
+export function setClientBudget(db: Db, name: string, budget: Budget, actor: Actor = "cli"): Client {
+  const c = findClientByName(db, name);
+  if (!c) throw new Error(`No client named "${name}".`);
+  const b = BudgetSchema.parse(budget);
+  db.query("UPDATE clients SET budget_json = ? WHERE id = ?").run(JSON.stringify(b), c.id);
+  recordEvent(db, "client_budget_changed", { client: c.id, budget: b, actor });
+  return getClient(db, c.id)!;
 }
 
 /** When the client's current key was issued: creation, or the latest rotation. */

@@ -594,6 +594,7 @@ export async function runSetup(rawPaths: Paths, o: SetupOptions, io: SetupIo, de
       `From your laptop: ssh -N -L ${listenPort}:127.0.0.1:${listenPort} ${process.env.USER ?? "you"}@<this machine>`,
     );
   io.info("Health: sapi doctor");
+  if (serving) io.info("Dashboard (limits, requests, keys, kill switches): sapi dashboard");
   if (left.length) {
     io.info("\nLeft for you:");
     for (const l of left) io.info(`  - ${l}`);

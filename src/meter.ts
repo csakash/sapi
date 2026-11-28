@@ -47,9 +47,10 @@ export function sdkFingerprint(h: Headers | undefined): {
   };
 }
 
-export function recordRequest(db: Db, r: RequestRecord): void {
+/** Append the request's row and return its seq. */
+export function recordRequest(db: Db, r: RequestRecord): number {
   const fp = sdkFingerprint(r.headers);
-  appendChained(db, "requests", {
+  return appendChained(db, "requests", {
     id: r.id,
     client_id: r.clientId,
     received_at: r.receivedAt,

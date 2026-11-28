@@ -6,13 +6,17 @@
  *   POST /v1/chat/completions  client key (OpenAI Chat Completions)
  *   POST /v1/responses         client key (OpenAI Responses, stateless)
  *   POST /v1/messages          client key, `x-api-key` or bearer (Anthropic Messages)
- *   /, /api/*                  admin session (dashboard, Phase 4): refused for now
+ *   GET  /, /ui/*              the dashboard page and its script and styles (no data)
+ *   /api/*                     admin session: cookie and CSRF token from `sapi dashboard`
  *
  * Every other path is 404. Every response carries the security headers and no CORS headers.
  * Errors come back in the format of the door the caller used, with `sapi_error_kind` added.
  */
 import type { Server } from "bun";
 import { asGatewayError, GatewayError } from "./canonical.ts";
+import { adminError, handleDashboard, isDashboardPath } from "./dashboard/api.ts";
+import type { DashboardContext } from "./dashboard/views.ts";
+import { recordEvent } from "./db.ts";
 import { chatDoor } from "./doors/chat.ts";
 import { messagesDoor } from "./doors/messages.ts";
 import { responsesDoor } from "./doors/responses.ts";
@@ -21,7 +25,21 @@ import { type Gateway, json } from "./gateway.ts";
 import { allowedHosts, checkHostAndOrigin, readJsonBody, withSecurityHeaders } from "./http-guards.ts";
 import { log } from "./redact.ts";
 
-export type ServeOptions = { hostname: string; port: number; maxBodyBytes: number };
+export type ServeOptions = {
+  hostname: string;
+  port: number;
+  maxBodyBytes: number;
+  /** Filled in once the server knows its port (the session cookie is named after it). */
+  dashboard?: { current: DashboardContext | null };
+};
+
+function pathOf(req: Request): string {
+  try {
+    return new URL(req.url).pathname;
+  } catch {
+    return "";
+  }
+}
 
 const DOORS: Record<string, Door> = {
   "/v1/chat/completions": chatDoor,
@@ -50,6 +68,21 @@ export function errorResponse(e: unknown, door: Door = chatDoor): Response {
 export function serve(gw: Gateway, o: ServeOptions): Server<undefined> {
   if (!["127.0.0.1", "::1"].includes(o.hostname)) throw new Error("sapi only listens on loopback");
   let hosts = allowedHosts(o.port);
+  // Refused Host/Origin/cross-site requests: counted, and recorded at most every 10 s (LOG-2 input).
+  const refusals = { count: 0, lastEventAt: 0 };
+  const noteRefusal = () => {
+    refusals.count++;
+    const now = Date.now();
+    if (now - refusals.lastEventAt >= 10_000) {
+      try {
+        recordEvent(gw.db, "http_refused", { count: refusals.count });
+      } catch {
+        // metrics only
+      }
+      refusals.count = 0;
+      refusals.lastEventAt = now;
+    }
+  };
   const server = Bun.serve({
     hostname: o.hostname,
     port: o.port,
@@ -58,9 +91,9 @@ export function serve(gw: Gateway, o: ServeOptions): Server<undefined> {
     development: false,
     fetch: async (req, srv) => {
       try {
-        return withSecurityHeaders(await route(gw, req, srv, hosts, o.maxBodyBytes));
+        return withSecurityHeaders(await route(gw, req, srv, hosts, o.maxBodyBytes, o.dashboard, noteRefusal));
       } catch (e) {
-        return withSecurityHeaders(errorResponse(e, doorFor(req)));
+        return withSecurityHeaders(isDashboardPath(pathOf(req)) ? adminError(e) : errorResponse(e, doorFor(req)));
       }
     },
     error: (e) => {
@@ -79,11 +112,20 @@ async function route(
   srv: Server<undefined>,
   hosts: Set<string>,
   maxBody: number,
+  dashboard: { current: DashboardContext | null } | undefined,
+  noteRefusal: () => void,
 ): Promise<Response> {
-  checkHostAndOrigin(req, hosts);
   const url = new URL(req.url);
   const path = url.pathname;
   const method = req.method;
+  try {
+    // A plain page load of the dashboard (from a bookmark, or the redirect file `sapi dashboard`
+    // opens) is a top-level navigation; it carries no session and the page holds no data.
+    checkHostAndOrigin(req, hosts, { allowNavigation: path === "/" && method === "GET" });
+  } catch (e) {
+    noteRefusal();
+    throw e;
+  }
 
   if (path === "/healthz") {
     if (method !== "GET" && method !== "HEAD") throw new GatewayError("method_not_allowed", "Use GET.");
@@ -106,11 +148,10 @@ async function route(
     srv.timeout(req, 0);
     return gw.handle(door, req, () => readJsonBody(req, maxBody));
   }
-  if (path === "/" || path === "/api" || path.startsWith("/api/")) {
-    throw new GatewayError(
-      "forbidden",
-      "The dashboard and admin API need the admin session; they arrive in a later version.",
-    );
+  if (isDashboardPath(path)) {
+    const ctx = dashboard?.current;
+    if (!ctx) throw new GatewayError("not_found", "Not found.");
+    return handleDashboard(ctx, req, srv);
   }
   throw new GatewayError("not_found", "Not found.");
 }
