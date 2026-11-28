@@ -1,19 +1,23 @@
 # SAPI: Subscription API
 
-**Use your own Claude and ChatGPT subscriptions from any app built for the OpenAI or Anthropic
-API.**
+**Use your AI Subscription inference in all your AI apps.**
 
-Most AI libraries and tools talk to "the API": you give them an API key, and every request is billed
-per token. A Claude or ChatGPT subscription is a different thing. It's what you use in the Claude
-and ChatGPT apps, and it has no API key to hand to your own code.
+You already pay for an AI subscription: Claude, ChatGPT, or both. It comes with a usage allowance
+of inference, the model reading your prompt and writing the answer. But that inference only works
+inside the provider's own apps.
 
-SAPI is a small server that runs on your computer and bridges the two. To your apps it looks like
-the OpenAI and Anthropic APIs. Behind the scenes it sends each request to your own subscription.
-You change two settings in your app (the address and the key), and that's it.
+Your other AI apps can't reach it. Coding tools, scripts, agents, notebooks and automations ask for
+an API key instead, and an API key is a separate account, billed per token, on top of the
+subscription you already pay for.
+
+SAPI connects the two. It runs on your computer and gives your AI apps one address that speaks the
+OpenAI and Anthropic APIs. Behind that address, your own subscription answers each request. Point an
+app at SAPI, give it a SAPI key, and it runs on the plan you already have. It's built for one
+person: your subscriptions, your apps, your computer.
 
 ```mermaid
 flowchart LR
-    A["Your app or script<br/>openai, anthropic, LangChain,<br/>Vercel AI SDK, curl, …"] -- "OpenAI or Anthropic API,<br/>with a SAPI key" --> S["SAPI on your computer<br/>127.0.0.1:8787<br/>checks the key, budgets and limits"]
+    A["Your AI apps<br/>scripts, agents, notebooks,<br/>tools built on the OpenAI<br/>or Anthropic API"] -- "OpenAI or Anthropic API,<br/>with a SAPI key" --> S["SAPI on your computer<br/>127.0.0.1:8787<br/>checks the key, budgets and limits"]
     S --> C["Your Claude subscription<br/>through the official claude CLI"]
     S --> G["Your ChatGPT subscription<br/>through Sign in with ChatGPT"]
 ```
@@ -25,11 +29,11 @@ flowchart LR
 
 ## What you get
 
-- **Works with what you already use.** openai-python and openai-node, the Anthropic Python and
-  TypeScript SDKs, LangChain, the Vercel AI SDK, curl, and any app that lets you change its OpenAI
-  base URL.
-- **One key per app.** Each app or script gets its own key, with optional daily budgets, rate limits
-  and a choice of models, so you can see and control what each one does.
+- **One subscription for all your AI apps.** SAPI speaks the OpenAI and Anthropic APIs, so it works
+  with openai-python and openai-node, the Anthropic Python and TypeScript SDKs, LangChain, the
+  Vercel AI SDK, curl, and any app that lets you change its OpenAI or Anthropic base URL.
+- **One key per app.** Each of your AI apps gets its own key, with optional daily budgets, rate
+  limits and a choice of models, so you can see and control what each one does.
 - **A dashboard.** How close you are to Claude's usage limits (and when you'll hit them at your
   current pace), which app used what, errors, keys, and alerts when something looks wrong.
 - **Kill switches.** Pause Claude, ChatGPT or a single app instantly, from the terminal or the
@@ -75,8 +79,8 @@ from the `sapi` folder; it adds the shortcut to your `~/.zshrc` and loads it now
 echo "alias sapi='bun $PWD/src/cli.ts'" >> ~/.zshrc && source ~/.zshrc
 ```
 
-**4. Point your app at SAPI.** Setup ends by printing two lines like these. The key is shown only
-once, so keep it somewhere safe.
+**4. Point your AI apps at SAPI.** Setup ends by printing two lines like these. The key is shown
+only once, so keep it somewhere safe.
 
 ```bash
 export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
