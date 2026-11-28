@@ -49,7 +49,8 @@ customers.
   checked by `test/unit/repo-policy.test.ts`.
 
 ### Changed
-- The README now explains SAPI (Subscription API) for newcomers: what it is and why, a diagram,
+- The README now leads with SAPI's tagline, "Use your AI Subscription inference in all your AI
+  apps", and explains SAPI (Subscription API) for newcomers: what it is and why, a diagram,
   what you need, a step-by-step quick start (including a `sapi` shortcut, since there's no installer
   yet), the models and endpoints, everyday commands, the dashboard, fair use, privacy and status.
 
