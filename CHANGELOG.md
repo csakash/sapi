@@ -48,6 +48,11 @@ customers.
   key. Their SDKs are locked like sapi's own: exact versions with hashes, at least 7 days old,
   checked by `test/unit/repo-policy.test.ts`.
 
+### Changed
+- The README now explains SAPI (Subscription API) for newcomers: what it is and why, a diagram,
+  what you need, a step-by-step quick start (including a `sapi` shortcut, since there's no installer
+  yet), the models and endpoints, everyday commands, the dashboard, fair use, privacy and status.
+
 ### Removed
 - GitHub Actions workflows (CI, CodeQL, gitleaks, dependency review, Scorecard, ARI-42 gate), at
   the owner's request. `bun run ci` runs the same checks locally: install with the lockfile,
