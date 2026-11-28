@@ -58,6 +58,10 @@ bun run ci           # everything that must pass before a push (there is no host
   `scripts/e2e/real-claude.ts`, `real-chatgpt.ts` and `dashboard-demo.ts` (end-to-end against a real subscription),
   `scripts/build-ui.ts` (the dashboard bundle), `scripts/phase0/` probes,
   `docs/` findings and design notes.
+- `site/`: the public website (sapi.motiontic.com), static files only, deployed with `wrangler deploy`
+  from that folder. It loads nothing from elsewhere and runs no inline script; `test/unit/site.test.ts`
+  checks this. The dashboard demo in `site/public/demo/` uses fake data; the real dashboard never
+  leaves 127.0.0.1.
 - `examples/`: one program per supported SDK against a running sapi, with its own locked
   dependencies (`examples/node/bun.lock`, `examples/python/requirements.txt` with hashes). They
   read the key from the environment; never write a key into them.

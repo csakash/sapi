@@ -2,6 +2,8 @@
 
 **Use your AI Subscription inference in all your AI apps.**
 
+Website: [sapi.motiontic.com](https://sapi.motiontic.com) · [Try the dashboard demo](https://sapi.motiontic.com/demo/)
+
 You already pay for an AI subscription: Claude, ChatGPT, or both. It comes with a usage allowance
 of inference, the model reading your prompt and writing the answer. But that inference only works
 inside the provider's own apps.

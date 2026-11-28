@@ -1,0 +1,14 @@
+// The sapi website (sapi.motiontic.com): static files only, served by Cloudflare Workers.
+// There is no Worker script, no database and no analytics. Deploy with `npx wrangler deploy` from
+// this folder (see README.md).
+{
+  "name": "sapi-site",
+  "compatibility_date": "2025-08-15",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  "routes": [{ "pattern": "sapi.motiontic.com", "custom_domain": true }],
+  "workers_dev": false
+}

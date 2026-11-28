@@ -150,6 +150,7 @@ neither this scanner nor gitleaks mistakes test inputs for leaks.
 
 | Date | Change | Requirements touched | Status after |
 |---|---|---|---|
+| 2026-11-29 | The dashboard restyled (light theme only; same features, CSP and text-only rendering) and `site/`, the public website: static files on Cloudflare Workers with a strict CSP, self-hosted fonts, no analytics and a dashboard demo on fake data that never talks to a gateway (`test/unit/site.test.ts`) | INJ-3 (rendering unchanged, still tested) | unchanged: 16 of 34 met |
 | 2026-11-29 | PR #5 merged by the coding agent at the owner's request in chat, the fifth recorded exception to "agents never merge" | SDLC-3 | unchanged: 16 of 34 met; SDLC-3 stays Partial |
 | 2026-11-29 | PR #4 merged by the coding agent at the owner's request in chat, the fourth recorded exception to "agents never merge" | SDLC-3 | unchanged: 16 of 34 met; SDLC-3 stays Partial |
 | 2026-11-29 | `examples/`: one program per supported SDK (openai-python and -node, Anthropic Python and TypeScript, LangChain, Vercel AI SDK), run against the owner's gateway with a client key; their dependencies locked with hashes and checked by `test/unit/repo-policy.test.ts` | SDLC-6, GW-2 | unchanged: 16 of 34 met; SDLC-6 stays Met with the examples covered |
