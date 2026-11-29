@@ -62,6 +62,11 @@ customers.
   the landing page and a clickable dashboard demo with sample data at `/demo/`. Fonts are served
   from the site itself, the only script is the demo's own file, and a strict Content-Security-Policy
   is sent on every page; `test/unit/site.test.ts` checks all of it. No analytics.
+- Docs at https://sapi.motiontic.com/docs/, in the site's look: getting started, connecting apps,
+  models and endpoints, keys and limits, the dashboard, ChatGPT, Linux, commands, troubleshooting,
+  and privacy and security. Built from `site/docs/` by `bun site/build-docs.ts`.
+- The dashboard is tidier: one line per alert and check (details on hover or click), short helper
+  text, alerts first on Providers & security, and a two-line status in the menu.
 
 ### Removed
 - GitHub Actions workflows (CI, CodeQL, gitleaks, dependency review, Scorecard, ARI-42 gate), at

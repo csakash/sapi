@@ -1,0 +1,24 @@
+<p>SAPI uses your ChatGPT plan through <strong>Sign in with ChatGPT</strong>, OpenAI's own sign-in for local tools. You approve it in your browser; SAPI never sees your password.</p>
+
+<h2 id="add">Add ChatGPT</h2>
+<pre><code>sapi login chatgpt</code></pre>
+<p>Your browser opens OpenAI's sign-in page. After you approve, SAPI lists the models your plan offers. Then point the <code>gpt</code> name at one of them in <code>~/.config/sapi/config.toml</code>, and restart:</p>
+<pre><code>[models]
+gpt = { provider = "chatgpt-sub", model = "&lt;a model your plan offers&gt;" }
+auto = { route = ["sonnet", "gpt"], switch_at_window_pct = 90 }</code></pre>
+<pre><code>sapi stop &amp;&amp; sapi start</code></pre>
+<p>Running setup with ChatGPT does all of this for you: <code>sapi setup --providers claude-sub,chatgpt-sub</code>.</p>
+
+<h2 id="server">On a server without a browser</h2>
+<p>There are two ways:</p>
+<ul>
+  <li><strong>Through an SSH tunnel.</strong> Run <code>sapi login chatgpt --ssh</code> on the server. It prints a tunnel command and a link: run the command on your laptop, then open the link there.</li>
+  <li><strong>Sign in on your laptop, then move it.</strong> <code>sapi login chatgpt --export - | ssh you@server sapi login chatgpt --import -</code>. The laptop keeps no copy.</li>
+</ul>
+
+<h2 id="limits">Limits</h2>
+<p>ChatGPT doesn't report how much of your plan is left. When OpenAI says the limit is reached, SAPI pauses ChatGPT for 15 minutes, shows it on the dashboard, and <code>auto</code> sends requests to Claude meanwhile. Your usage is at <a href="https://chatgpt.com/settings/usage">chatgpt.com/settings/usage</a>.</p>
+
+<h2 id="sign-out">Sign out</h2>
+<pre><code>sapi logout chatgpt</code></pre>
+<p>This revokes the sign-in at OpenAI and deletes it from your computer. The sign-in is kept in your system's keychain (or a private file where there isn't one), and SAPI never prints or logs it.</p>

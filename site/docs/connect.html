@@ -1,0 +1,91 @@
+<p>Any app built on the OpenAI or Anthropic API can use SAPI. You change two settings: the <strong>address</strong> it sends requests to, and the <strong>key</strong> it sends with them. Use a SAPI key from <code>sapi clients add</code> or setup, never an OpenAI or Anthropic API key.</p>
+
+<h2 id="addresses">The address to use</h2>
+<table>
+  <thead><tr><th>Your app uses</th><th>Base URL</th></tr></thead>
+  <tbody>
+    <tr><td>An OpenAI SDK, LangChain, the Vercel AI SDK, curl</td><td><code>http://127.0.0.1:8787/v1</code></td></tr>
+    <tr><td>An Anthropic SDK</td><td><code>http://127.0.0.1:8787</code> (the SDK adds <code>/v1</code> itself)</td></tr>
+  </tbody>
+</table>
+<p>The OpenAI libraries and LangChain read these two settings from the environment:</p>
+<pre><code>export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
+export OPENAI_API_KEY=sk-sapi-…</code></pre>
+<div class="callout tip">
+  <span class="tag">tip</span>
+  <p><code>sapi connect my-app</code> prints these snippets for an app you've already added. Lost the key? <code>sapi connect my-app --new-key</code> makes a new one, and the old one stops working.</p>
+</div>
+
+<h2 id="curl">curl</h2>
+<pre><code>curl -s "$OPENAI_BASE_URL/chat/completions" \
+  -H "Authorization: Bearer $OPENAI_API_KEY" -H "Content-Type: application/json" \
+  -d '{"model": "haiku", "messages": [{"role": "user", "content": "Hello"}]}'</code></pre>
+
+<h2 id="openai-python">OpenAI for Python</h2>
+<pre><code># pip install openai
+from openai import OpenAI
+
+client = OpenAI()  # reads OPENAI_BASE_URL and OPENAI_API_KEY
+r = client.chat.completions.create(model="haiku", messages=[{"role": "user", "content": "Hello"}])
+print(r.choices[0].message.content)</code></pre>
+
+<h2 id="openai-node">OpenAI for Node</h2>
+<pre><code>// npm install openai
+import OpenAI from "openai";
+
+const client = new OpenAI(); // reads OPENAI_BASE_URL and OPENAI_API_KEY
+const r = await client.chat.completions.create({ model: "haiku", messages: [{ role: "user", content: "Hello" }] });
+console.log(r.choices[0].message.content);</code></pre>
+
+<h2 id="anthropic-python">Anthropic for Python</h2>
+<pre><code># pip install anthropic
+import os
+from anthropic import Anthropic
+
+client = Anthropic(base_url="http://127.0.0.1:8787", api_key=os.environ["OPENAI_API_KEY"])
+r = client.messages.create(model="haiku", max_tokens=1024, messages=[{"role": "user", "content": "Hello"}])
+print(r.content[0].text)</code></pre>
+
+<h2 id="anthropic-typescript">Anthropic for TypeScript</h2>
+<pre><code>// npm install @anthropic-ai/sdk
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({ baseURL: "http://127.0.0.1:8787", apiKey: process.env.OPENAI_API_KEY });
+const r = await client.messages.create({ model: "haiku", max_tokens: 1024, messages: [{ role: "user", content: "Hello" }] });
+console.log(r.content[0].type === "text" ? r.content[0].text : "");</code></pre>
+
+<h2 id="langchain">LangChain</h2>
+<pre><code># pip install langchain-openai
+from langchain_openai import ChatOpenAI
+
+llm = ChatOpenAI(model="haiku")  # reads OPENAI_BASE_URL and OPENAI_API_KEY
+print(llm.invoke("Hello").content)</code></pre>
+
+<h2 id="vercel-ai">Vercel AI SDK</h2>
+<pre><code>// npm install ai @ai-sdk/openai
+import { createOpenAI } from "@ai-sdk/openai";
+import { generateText } from "ai";
+
+const sapi = createOpenAI({ baseURL: process.env.OPENAI_BASE_URL, apiKey: process.env.OPENAI_API_KEY });
+// .chat() uses Chat Completions; .responses() uses the Responses API, which SAPI serves too.
+const { text } = await generateText({ model: sapi.chat("haiku"), prompt: "Hello" });
+console.log(text);</code></pre>
+
+<h2 id="other-apps">Other apps</h2>
+<p>Many AI apps have a setting for an "OpenAI-compatible" or "custom" provider. Fill in three things:</p>
+<ul>
+  <li><strong>Base URL:</strong> <code>http://127.0.0.1:8787/v1</code></li>
+  <li><strong>API key:</strong> a SAPI key</li>
+  <li><strong>Model:</strong> a SAPI model name, such as <code>sonnet</code> (see <a href="/docs/models/">Models and endpoints</a>)</li>
+</ul>
+
+<h2 id="limits">What works today</h2>
+<ul>
+  <li><strong>Text in, text out,</strong> with or without streaming.</li>
+  <li><strong>Not yet:</strong> tool calling, structured JSON output and images. A request that asks for them gets a clear error (HTTP 400) rather than a wrong answer.</li>
+  <li><strong>Parameters SAPI can't apply</strong> (such as <code>temperature</code> on some routes) are skipped, and the reply's <code>x-sapi-ignored-params</code> header lists them.</li>
+</ul>
+<div class="callout note">
+  <span class="tag">check every SDK at once</span>
+  <p>The <a href="https://github.com/csakash/sapi/tree/main/examples">examples folder</a> has one small program per SDK above. <code>examples/run.sh</code> runs them all with your key and prints PASS or FAIL for each.</p>
+</div>

@@ -1,0 +1,35 @@
+<p>SAPI is built for one person: your subscriptions, your apps, your computer. Here's what that means in practice.</p>
+
+<h2 id="fair-use">Use it fairly</h2>
+<ul>
+  <li><strong>Only for your own apps.</strong> Don't share SAPI, host it for others, or send other people's requests through your plan. Anthropic's terms forbid routing requests through subscription credentials on behalf of other users.</li>
+  <li><strong>Read the providers' terms yourself.</strong> They don't mention local tools like this one. SAPI stays as close to them as it can: one user, the unmodified official <code>claude</code> tool, ordinary use.</li>
+  <li><strong>Your plan's limits still apply.</strong> SAPI uses the same allowance as the Claude and ChatGPT apps.</li>
+</ul>
+
+<h2 id="what-it-keeps">What SAPI keeps</h2>
+<ul>
+  <li><strong>Never your prompts or replies.</strong> They pass through and are gone.</li>
+  <li><strong>A small log of each request:</strong> which app, which model, when, how many tokens, how long it took, and any error. It's tamper-evident: each row is chained to the last, so an edit shows up as an alert.</li>
+  <li><strong>Keys as hashes only,</strong> so a key can't be read back, even by you.</li>
+  <li>Everything lives in <code>~/.config/sapi</code> and <code>~/.local/share/sapi</code>, readable only by you.</li>
+</ul>
+
+<h2 id="sign-ins">Your sign-ins</h2>
+<ul>
+  <li><strong>Claude:</strong> you sign in inside the official <code>claude</code> tool, in a profile only SAPI uses. SAPI never reads, stores or forwards that login.</li>
+  <li><strong>ChatGPT:</strong> you sign in on OpenAI's own page. The sign-in is kept in your system's keychain and never printed or logged.</li>
+</ul>
+
+<h2 id="protections">Built-in protections</h2>
+<ul>
+  <li><strong>Only your computer can reach it.</strong> SAPI listens on <code>127.0.0.1</code>, every request needs a key, and web pages are refused.</li>
+  <li><strong>Claude runs in a sandbox:</strong> an empty working folder, a minimal environment, no tools and no plugins.</li>
+  <li><strong>Outgoing connections are limited</strong> to each provider's own servers. Anything else is refused and raises an alert.</li>
+  <li><strong>The dashboard</strong> uses a one-time sign-in link and a strict page policy, and shows request data as plain text only.</li>
+  <li><strong>No telemetry.</strong> SAPI never phones home, and this website has no analytics.</li>
+</ul>
+<p>SAPI is built to the <a href="https://github.com/csakash/sapi/blob/main/ARI42.md">ARI-42</a> security requirements for AI software, and its tests check them on every change.</p>
+
+<h2 id="report">Found a security problem?</h2>
+<p>Please report it privately, as <a href="https://github.com/csakash/sapi/blob/main/SECURITY.md">SECURITY.md</a> describes, rather than in a public issue.</p>

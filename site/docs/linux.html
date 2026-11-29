@@ -1,0 +1,46 @@
+<div class="callout warn">
+  <span class="tag">still being tested</span>
+  <p>Linux support is built and has automated tests, but it hasn't yet been run on a real Linux machine. Expect rough edges, and please report what you find.</p>
+</div>
+
+<h2 id="setup">Set it up</h2>
+<p>On the Linux machine, the same steps as on a Mac:</p>
+<pre><code>git clone https://github.com/csakash/sapi.git &amp;&amp; cd sapi
+bun install --frozen-lockfile
+bun src/cli.ts setup</code></pre>
+<p>Setup checks the machine, installs a systemd user service that keeps running after you log out, and asks before anything that changes the system. The Claude sign-in shows a link: open it on your laptop or phone, approve, and paste the code back.</p>
+
+<h2 id="from-your-laptop">Use it from your laptop</h2>
+<p>SAPI only listens on the server's own <code>127.0.0.1</code>. To reach it from your laptop, open an SSH tunnel:</p>
+<pre><code>ssh -N -L 8787:127.0.0.1:8787 you@your-server</code></pre>
+<p>Then point apps on your laptop at <code>http://127.0.0.1:8787/v1</code>, as usual. Tailscale to the server's loopback works the same way.</p>
+
+<h2 id="ubuntu">Ubuntu 24.04</h2>
+<p>SAPI runs Claude inside a sandbox (bubblewrap). Ubuntu 24.04 blocks it by default; <code>sapi doctor</code> tells you when. This allows it for bubblewrap alone:</p>
+<pre><code>sudo apt install bubblewrap
+sudo tee /etc/apparmor.d/bwrap &gt;/dev/null &lt;&lt;'EOF'
+abi &lt;abi/4.0&gt;,
+include &lt;tunables/global&gt;
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists &lt;local/bwrap&gt;
+}
+EOF
+sudo apparmor_parser -r /etc/apparmor.d/bwrap
+sapi doctor</code></pre>
+
+<h2 id="keep-running">Keep it running after you log out</h2>
+<p>Setup turns on "lingering" for your user. If your system needs root for that, it tells you to run:</p>
+<pre><code>sudo loginctl enable-linger "$USER"</code></pre>
+
+<h2 id="unattended">Unattended setup</h2>
+<p>For scripts and provisioning, every question has an option, and <code>--yes</code> takes the defaults. <code>--env-file</code> writes the key to a private file:</p>
+<pre><code>sapi setup --yes --client my-app --env-file ~/.config/my-app/sapi.env</code></pre>
+<p>The Claude sign-in still needs a person: run <code>sapi login claude</code> afterwards.</p>
+
+<h2 id="wsl">WSL and containers</h2>
+<ul>
+  <li><strong>WSL:</strong> turn on systemd (<code>[boot] systemd=true</code> in <code>/etc/wsl.conf</code>, then <code>wsl --shutdown</code>), or run <code>sapi start --foreground</code> yourself.</li>
+  <li><strong>Containers:</strong> run <code>sapi start --foreground</code> as the main process. The Claude subscription inside containers isn't supported yet.</li>
+</ul>

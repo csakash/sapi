@@ -1,0 +1,42 @@
+<p>Your app asks for a short model name, and SAPI sends the request to the matching model on your subscription.</p>
+
+<h2 id="names">Model names</h2>
+<table>
+  <thead><tr><th>Name</th><th>Goes to</th></tr></thead>
+  <tbody>
+    <tr><td><code>haiku</code></td><td>Claude's fastest model</td></tr>
+    <tr><td><code>sonnet</code></td><td>Claude's balanced model</td></tr>
+    <tr><td><code>opus</code></td><td>Claude's most capable model</td></tr>
+    <tr><td><code>gpt</code></td><td>ChatGPT: a model your plan offers, picked during setup</td></tr>
+    <tr><td><code>auto</code></td><td><code>sonnet</code>, until Claude's 5-hour or weekly usage passes 90%; then <code>gpt</code></td></tr>
+  </tbody>
+</table>
+<p><code>gpt</code> and <code>auto</code> appear once ChatGPT is set up. A name always goes to the same model: only <code>auto</code> switches.</p>
+<p>To list the names a key may use:</p>
+<pre><code>curl -s http://127.0.0.1:8787/v1/models -H "Authorization: Bearer $OPENAI_API_KEY"</code></pre>
+
+<h2 id="change">Renaming or adding names</h2>
+<p>The names live in <code>~/.config/sapi/config.toml</code>, under <code>[models]</code>. Each one points at a provider and the exact model ID:</p>
+<pre><code>[models]
+haiku = { provider = "claude-sub", model = "claude-haiku-5-5" }
+sonnet = { provider = "claude-sub", model = "claude-sonnet-5-5" }
+fast = { provider = "claude-sub", model = "claude-haiku-5-5" }
+auto = { route = ["sonnet", "gpt"], switch_at_window_pct = 90 }</code></pre>
+<p>After editing, restart SAPI:</p>
+<pre><code>sapi stop &amp;&amp; sapi start</code></pre>
+
+<h2 id="endpoints">Endpoints</h2>
+<table>
+  <thead><tr><th>Endpoint</th><th>Speaks</th></tr></thead>
+  <tbody>
+    <tr><td><code>POST /v1/chat/completions</code></td><td>OpenAI Chat Completions</td></tr>
+    <tr><td><code>POST /v1/responses</code></td><td>OpenAI Responses. Each request stands alone: SAPI keeps no conversations.</td></tr>
+    <tr><td><code>POST /v1/messages</code></td><td>Anthropic Messages</td></tr>
+    <tr><td><code>GET /v1/models</code></td><td>The model names your key can use</td></tr>
+  </tbody>
+</table>
+<p>Streaming works on all three. Every request needs a SAPI key, sent as <code>Authorization: Bearer …</code> or <code>x-api-key: …</code>.</p>
+<div class="callout warn">
+  <span class="tag">only on your computer</span>
+  <p>SAPI listens on <code>127.0.0.1</code> and nowhere else, and it refuses requests made by web pages. To use it from another machine, see <a href="/docs/linux/#from-your-laptop">Linux and servers</a>.</p>
+</div>

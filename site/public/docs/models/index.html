@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models and endpoints · SAPI docs</title>
+<meta name="description" content="The model names your apps can ask for, and the addresses SAPI answers on.">
+<meta name="theme-color" content="#0F6FAE">
+<link rel="canonical" href="https://sapi.motiontic.com/docs/models/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="sky">
+  <nav class="topnav" aria-label="Site">
+    <a class="brand" href="/">sapi</a>
+    <span class="links"><a href="/">Home</a><a href="/docs/" aria-current="page">Docs</a><a href="/demo/">Demo</a><a href="https://github.com/csakash/sapi">GitHub</a></span>
+  </nav>
+  <div class="intro">
+    <p class="kicker">docs · start</p>
+    <h1>Models and endpoints</h1>
+    <p class="lede">The model names your apps can ask for, and the addresses SAPI answers on.</p>
+  </div>
+  <svg class="clouds" aria-hidden="true" viewBox="0 0 1440 140" preserveAspectRatio="xMidYMax slice"><g fill="#E58BB7"><circle cx="-16" cy="124" r="46"></circle><circle cx="77" cy="118" r="60"></circle><circle cx="170" cy="112" r="74"></circle><circle cx="260" cy="125" r="53"></circle><circle cx="353" cy="119" r="67"></circle><circle cx="444" cy="108" r="46"></circle><circle cx="537" cy="126" r="60"></circle><circle cx="630" cy="120" r="74"></circle><circle cx="720" cy="109" r="53"></circle><circle cx="813" cy="127" r="67"></circle><circle cx="904" cy="116" r="46"></circle><circle cx="997" cy="110" r="60"></circle><circle cx="1090" cy="128" r="74"></circle><circle cx="1180" cy="117" r="53"></circle><circle cx="1273" cy="111" r="67"></circle><circle cx="1364" cy="124" r="46"></circle><circle cx="1457" cy="118" r="60"></circle></g><g fill="#F9C79A"><circle cx="-23" cy="114" r="46"></circle><circle cx="68" cy="105" r="60"></circle><circle cx="160" cy="96" r="74"></circle><circle cx="253" cy="114" r="53"></circle><circle cx="344" cy="105" r="67"></circle><circle cx="437" cy="98" r="46"></circle><circle cx="528" cy="113" r="60"></circle><circle cx="620" cy="104" r="74"></circle><circle cx="713" cy="98" r="53"></circle><circle cx="804" cy="113" r="67"></circle><circle cx="897" cy="106" r="46"></circle><circle cx="988" cy="97" r="60"></circle><circle cx="1080" cy="112" r="74"></circle><circle cx="1173" cy="106" r="53"></circle><circle cx="1264" cy="97" r="67"></circle><circle cx="1357" cy="114" r="46"></circle><circle cx="1448" cy="105" r="60"></circle></g><g fill="#F2A7CB"><circle cx="-18" cy="121" r="43"></circle><circle cx="75" cy="114" r="56"></circle><circle cx="168" cy="106" r="70"></circle><circle cx="259" cy="121" r="50"></circle><circle cx="351" cy="114" r="63"></circle><circle cx="442" cy="105" r="43"></circle><circle cx="535" cy="122" r="56"></circle><circle cx="628" cy="114" r="70"></circle><circle cx="719" cy="105" r="50"></circle><circle cx="811" cy="122" r="63"></circle><circle cx="902" cy="113" r="43"></circle><circle cx="995" cy="106" r="56"></circle><circle cx="1088" cy="122" r="70"></circle><circle cx="1179" cy="113" r="50"></circle><circle cx="1271" cy="106" r="63"></circle><circle cx="1362" cy="121" r="43"></circle><circle cx="1455" cy="114" r="56"></circle></g></svg>
+</header>
+<div class="layout">
+  <nav class="side" aria-label="Docs">
+      <p class="group">Start</p><ul><li><a href="/docs/">Getting started</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/models/" aria-current="page">Models and endpoints</a></li></ul>
+      <p class="group">Use</p><ul><li><a href="/docs/keys/">Apps, keys and limits</a></li><li><a href="/docs/dashboard/">The dashboard</a></li><li><a href="/docs/chatgpt/">ChatGPT</a></li><li><a href="/docs/linux/">Linux and servers</a></li></ul>
+      <p class="group">Reference</p><ul><li><a href="/docs/commands/">Commands</a></li><li><a href="/docs/troubleshooting/">Troubleshooting</a></li><li><a href="/docs/security/">Privacy and security</a></li></ul>
+  </nav>
+  <main id="content" class="doc">
+<p>Your app asks for a short model name, and SAPI sends the request to the matching model on your subscription.</p>
+
+<h2 id="names">Model names</h2>
+<table>
+  <thead><tr><th>Name</th><th>Goes to</th></tr></thead>
+  <tbody>
+    <tr><td><code>haiku</code></td><td>Claude's fastest model</td></tr>
+    <tr><td><code>sonnet</code></td><td>Claude's balanced model</td></tr>
+    <tr><td><code>opus</code></td><td>Claude's most capable model</td></tr>
+    <tr><td><code>gpt</code></td><td>ChatGPT: a model your plan offers, picked during setup</td></tr>
+    <tr><td><code>auto</code></td><td><code>sonnet</code>, until Claude's 5-hour or weekly usage passes 90%; then <code>gpt</code></td></tr>
+  </tbody>
+</table>
+<p><code>gpt</code> and <code>auto</code> appear once ChatGPT is set up. A name always goes to the same model: only <code>auto</code> switches.</p>
+<p>To list the names a key may use:</p>
+<pre><code>curl -s http://127.0.0.1:8787/v1/models -H "Authorization: Bearer $OPENAI_API_KEY"</code></pre>
+
+<h2 id="change">Renaming or adding names</h2>
+<p>The names live in <code>~/.config/sapi/config.toml</code>, under <code>[models]</code>. Each one points at a provider and the exact model ID:</p>
+<pre><code>[models]
+haiku = { provider = "claude-sub", model = "claude-haiku-5-5" }
+sonnet = { provider = "claude-sub", model = "claude-sonnet-5-5" }
+fast = { provider = "claude-sub", model = "claude-haiku-5-5" }
+auto = { route = ["sonnet", "gpt"], switch_at_window_pct = 90 }</code></pre>
+<p>After editing, restart SAPI:</p>
+<pre><code>sapi stop &amp;&amp; sapi start</code></pre>
+
+<h2 id="endpoints">Endpoints</h2>
+<table>
+  <thead><tr><th>Endpoint</th><th>Speaks</th></tr></thead>
+  <tbody>
+    <tr><td><code>POST /v1/chat/completions</code></td><td>OpenAI Chat Completions</td></tr>
+    <tr><td><code>POST /v1/responses</code></td><td>OpenAI Responses. Each request stands alone: SAPI keeps no conversations.</td></tr>
+    <tr><td><code>POST /v1/messages</code></td><td>Anthropic Messages</td></tr>
+    <tr><td><code>GET /v1/models</code></td><td>The model names your key can use</td></tr>
+  </tbody>
+</table>
+<p>Streaming works on all three. Every request needs a SAPI key, sent as <code>Authorization: Bearer …</code> or <code>x-api-key: …</code>.</p>
+<div class="callout warn">
+  <span class="tag">only on your computer</span>
+  <p>SAPI listens on <code>127.0.0.1</code> and nowhere else, and it refuses requests made by web pages. To use it from another machine, see <a href="/docs/linux/#from-your-laptop">Linux and servers</a>.</p>
+</div>
+    <nav class="pager" aria-label="Previous and next page"><a class="prev" href="/docs/connect/"><span>Previous</span>Connect your apps</a><a class="next" href="/docs/keys/"><span>Next</span>Apps, keys and limits</a></nav>
+  </main>
+</div>
+<footer class="foot">
+  <span class="brand">sapi</span>
+  <p>Subscription API. Free and open source under the Apache 2.0 license. Not affiliated with Anthropic or OpenAI; their names only describe compatibility.</p>
+  <span class="links"><a href="/">Home</a><a href="/demo/">Demo</a><a href="https://github.com/csakash/sapi">GitHub</a><a href="https://github.com/csakash/sapi/blob/main/SECURITY.md">Security</a></span>
+</footer>
+</body>
+</html>

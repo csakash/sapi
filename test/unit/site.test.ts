@@ -72,6 +72,26 @@ describe("site: nothing loads from elsewhere", () => {
   });
 });
 
+describe("site: docs", () => {
+  test("the built docs match their sources (run bun site/build-docs.ts)", async () => {
+    const { buildDocs } = await import("../../site/build-docs.ts");
+    for (const [path, html] of Object.entries(buildDocs())) {
+      const current = readFileSync(join(PUBLIC, "docs", path), "utf8");
+      if (current !== html) throw new Error(`site/public/docs/${path} is stale: run bun site/build-docs.ts`);
+    }
+  });
+
+  test("every link inside the site points at a page that exists", () => {
+    for (const [name, html] of text(".html")) {
+      for (const m of html.matchAll(/<a\b[^>]*\bhref="(\/[^"#]*)/gi)) {
+        const target = m[1]!;
+        const file = target.endsWith("/") ? join(PUBLIC, target, "index.html") : join(PUBLIC, target);
+        expect({ name, target, exists: all.includes(file) }).toEqual({ name, target, exists: true });
+      }
+    }
+  });
+});
+
 describe("site: headers and hosting", () => {
   const headers = readFileSync(join(PUBLIC, "_headers"), "utf8");
   const csp = headers.match(/Content-Security-Policy:\s*(.+)/)?.[1] ?? "";

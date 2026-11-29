@@ -62,7 +62,7 @@ function headerChanged(): void {
       // keep the text as sent
     }
     const up = num(s.now) - num(s.startedAt) + (Date.now() - state.serverSeenAt);
-    byId("srv-text").textContent = `Listening on ${host} · up ${uptime(up)}`;
+    put(byId("srv-text"), h("span", null, `Running · up ${uptime(up)}`), h("small", { class: "mono" }, host));
     srv.hidden = false;
   }
   const pill = byId("alerts-pill");

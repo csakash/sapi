@@ -1,0 +1,33 @@
+<p>Give every app its own key. Then you can see what each one does, set limits for it, and switch it off without touching the others. SAPI stores only a hash of each key, so a key is shown once, when it's made.</p>
+
+<h2 id="add">Add an app</h2>
+<pre><code>sapi clients add my-app</code></pre>
+<p>It prints the new key once. Add <code>--print-env</code> to print the two lines your app needs instead. Options:</p>
+<table>
+  <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>--requests-per-day 200</code></td><td>At most 200 requests a day</td></tr>
+    <tr><td><code>--tokens-per-day 500000</code></td><td>At most 500,000 tokens a day</td></tr>
+    <tr><td><code>--rpm 20</code></td><td>At most 20 requests a minute</td></tr>
+    <tr><td><code>--max-concurrency 2</code></td><td>At most 2 requests at the same time</td></tr>
+    <tr><td><code>--models haiku,sonnet</code></td><td>Only these model names</td></tr>
+    <tr><td><code>--providers claude-sub</code></td><td>Only these subscriptions (<code>claude-sub</code>, <code>chatgpt-sub</code>)</td></tr>
+    <tr><td><code>--expires 90d</code></td><td>The key stops working after 90 days</td></tr>
+  </tbody>
+</table>
+<p>Daily budgets reset at midnight. When an app goes over, it gets HTTP 429 straight away, and no subscription time is used.</p>
+
+<h2 id="manage">Manage keys</h2>
+<pre><code>sapi clients list              # every app, keys shown by prefix only
+sapi clients rotate my-app     # a new key; the old one stops working at once
+sapi clients disable my-app    # turn the key off (requests get 401)
+sapi clients enable my-app     # turn it back on</code></pre>
+<p>The dashboard's Clients page does the same, and lets you change budgets later.</p>
+
+<h2 id="kill-switches">Kill switches</h2>
+<p>Pause something at once: running requests stop within a second, and new ones get HTTP 503 until you resume.</p>
+<pre><code>sapi pause                          # everything
+sapi pause --provider claude-sub    # just Claude
+sapi pause --client my-app          # just one app
+sapi resume --provider claude-sub   # undo, the same way</code></pre>
+<p>The dashboard has the same switches on its Providers &amp; security page, including "Pause everything". Each use is logged and shows up as an alert.</p>

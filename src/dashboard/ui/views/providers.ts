@@ -88,8 +88,20 @@ export function providerCard(p: ProviderInfo): HTMLElement {
   let badge: Kid;
   if (!inUse) badge = h("span", { class: "health" }, statusIcon("info"), "Not set up");
   else if (paused) badge = h("span", { class: "health" }, statusIcon("warning"), "Paused");
-  else if (!p.ready) badge = h("span", { class: "health" }, statusIcon("serious"), str(p.health) || "Not ready");
-  else badge = h("span", { class: "health" }, statusIcon("good"), str(p.health) || "Connected");
+  else if (!p.ready)
+    badge = h(
+      "span",
+      { class: "health", title: str(p.health) || null },
+      statusIcon("serious"),
+      h("span", null, str(p.health) || "Not ready"),
+    );
+  else
+    badge = h(
+      "span",
+      { class: "health", title: str(p.health) || null },
+      statusIcon("good"),
+      h("span", null, str(p.health) || "Connected"),
+    );
 
   const details = arr<unknown>(p.details)
     .filter((d): d is [unknown, unknown] => Array.isArray(d) && d.length >= 2)
@@ -138,30 +150,40 @@ export function postureRows(checks: PostureCheck[]): HTMLElement[] {
       { class: "check-row" },
       statusIcon(c?.status),
       h("span", { class: "lbl" }, str(c?.label)),
-      h("span", { class: "det" }, str(c?.detail)),
+      h("span", { class: "det", title: str(c?.detail) }, str(c?.detail)),
     ),
   );
 }
 
 export function alertRows(alerts: Alert[], dismiss: (a: Alert, btn: HTMLButtonElement) => void): HTMLElement[] {
   return alerts.map((a) => {
-    const btn = h("button", { type: "button", class: "linkbtn" }, "Dismiss");
+    const title = str(a.title);
+    const btn = h(
+      "button",
+      { type: "button", class: "x small", title: "Dismiss", "aria-label": `Dismiss: ${title}` },
+      "×",
+    );
     btn.addEventListener("click", () => dismiss(a, btn));
     const n = Math.round(Number(a.count));
+    // One line each: the details open on click (and show on hover), so the list stays calm.
+    const text = str(a.text);
+    const more = h("button", { type: "button", class: "txt", "aria-expanded": "false", title: text }, text);
+    more.addEventListener("click", () => {
+      more.setAttribute("aria-expanded", String(more.getAttribute("aria-expanded") !== "true"));
+    });
     return h(
       "div",
       { class: "alert-row" },
       statusIcon(a.severity),
       h(
         "div",
-        null,
-        h("b", null, str(a.title)),
-        " · ",
-        str(a.text),
+        { class: "head" },
+        h("b", null, title),
         n > 1 ? h("span", { class: "flag times" }, `×${fmtInt(n)}`) : null,
       ),
+      h("span", { class: "at", title: when(a.at) }, ago(a.at)),
       btn,
-      h("span", { class: "at" }, `${when(a.at)} · ${ago(a.at)}`),
+      more,
     );
   });
 }
@@ -278,7 +300,7 @@ export function fillProviders(): void {
       "div",
       { class: "card-head" },
       h("h3", null, "Security posture"),
-      h("span", { class: "sub" }, "the same checks as sapi doctor, kept live"),
+      h("span", { class: "sub" }, "same as sapi doctor"),
     );
     if (!res) return void put(el, head, empty("Loading…"));
     const checks = arr<PostureCheck>(res.posture);
@@ -289,17 +311,9 @@ export function fillProviders(): void {
       "div",
       { class: "card-head" },
       h("h3", null, "Egress allowlist"),
-      h(
-        "span",
-        { class: "sub" },
-        "every outbound connection goes through sapi’s proxy · hosts come from provider manifests",
-      ),
+      h("span", { class: "sub" }, "outbound connections today"),
     );
-    const foot = h(
-      "div",
-      { class: "foot-note" },
-      "Private, link-local and cloud-metadata addresses are always refused, even if a hostname resolves to one.",
-    );
+    const foot = h("div", { class: "foot-note" }, "Private and cloud-metadata addresses are always refused.");
     if (!res) return void put(el, head, empty("Loading…"));
     const rows = arr<EgressRow>(res.egress);
     put(el, head, rows.length ? egressTable(rows) : empty("No outbound connections yet today."), foot);
@@ -321,13 +335,8 @@ function fillAlerts(): void {
       "div",
       { class: "card-head" },
       h("h3", null, "Alerts"),
-      h("span", { class: "sub" }, "abnormal use, newest first"),
+      h("span", { class: "sub" }, "newest first"),
       alerts?.length ? h("div", { class: "right" }, err, allBtn) : h("div", { class: "right" }, err),
-    );
-    const foot = h(
-      "div",
-      { class: "foot-note" },
-      "Alerts are shown here and counted in the header. Dismissed ones stay dismissed.",
     );
     if (!alerts) return void put(el, head, empty("Loading…"));
     const sorted = alerts.slice().sort((a, b) => Number(b.at) - Number(a.at));
@@ -336,30 +345,20 @@ function fillAlerts(): void {
       head,
       sorted.length
         ? alertRows(sorted, (a, btn) => dismiss({ ids: [str(a.id)] }, btn))
-        : empty(
-            "No alerts. They fire on request spikes, blocked egress, refused cross-site requests, new SDK fingerprints, budget halts and kill-switch use.",
-          ),
-      foot,
+        : empty("No alerts. All quiet."),
     );
   });
 }
 
 export function renderProviders(v: HTMLElement): void {
   v.append(
-    h(
-      "div",
-      { class: "section-label" },
-      h("b", null, "Providers"),
-      "kill switches stop in-flight requests and refuse new ones",
-      h("span", { class: "pause-all", id: "pause-all" }),
-    ),
+    h("div", { class: "section-label" }, h("b", null, "Providers"), h("span", { class: "pause-all", id: "pause-all" })),
     h("div", { class: "grid pgrid", id: "prov-cards" }),
-    h(
-      "div",
-      { class: "section-label gap" },
-      h("b", null, "Coming later"),
-      "direct providers plug into the same adapter interface",
-    ),
+    // Alerts first and full width, so each one fits on a line; then the checks, then egress.
+    h("div", { class: "card mt", id: "alerts-card" }),
+    h("div", { class: "card mt", id: "posture-card" }),
+    h("div", { class: "card mt", id: "egress-card" }),
+    h("div", { class: "section-label gap" }, h("b", null, "Coming later")),
     h(
       "div",
       { class: "grid later-grid" },
@@ -377,13 +376,6 @@ export function renderProviders(v: HTMLElement): void {
         ),
       ),
     ),
-    h(
-      "div",
-      { class: "grid main-row" },
-      h("div", { class: "card", id: "posture-card" }),
-      h("div", { class: "card", id: "alerts-card" }),
-    ),
-    h("div", { class: "card mt", id: "egress-card" }),
   );
   fillProviders();
   fillAlerts();
