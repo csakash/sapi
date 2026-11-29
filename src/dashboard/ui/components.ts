@@ -117,7 +117,7 @@ export function kv(pairs: ReadonlyArray<readonly [string, Kid] | null | false>):
     { class: "kv" },
     pairs
       .filter((p): p is readonly [string, Kid] => Array.isArray(p))
-      .map(([k, v]) => [h("dt", null, k), h("dd", null, v)]),
+      .map(([k, v]) => [h("dt", null, k), h("dd", typeof v === "string" ? { title: v } : null, v)]),
   );
 }
 
@@ -303,7 +303,6 @@ export function filterRow(opts: FilterOpts = { provider: true, client: true, liv
           state.live ? "Live" : "Paused",
         )
       : null,
-    h("span", { class: "note" }, `Showing the ${RANGE_META[state.range].label}`),
   );
 }
 

@@ -287,21 +287,12 @@ export function fillKeys(): void {
       { class: "card-head" },
       h("h3", null, "Clients and keys"),
       h(
-        "span",
-        { class: "sub" },
-        "One key per app, so each one’s usage, budget and errors stay separate. Only a hash of each key is stored.",
-      ),
-      h(
         "div",
         { class: "right" },
         h("button", { type: "button", class: "btn primary", onclick: openAddClient }, "+ Add client"),
       ),
     );
-    const foot = h(
-      "div",
-      { class: "foot-note" },
-      "Disabled keys get 401 unauthorized. Rotating issues a new key and revokes the old one at once.",
-    );
+    const foot = h("div", { class: "foot-note" }, "Only a hash of each key is stored.");
     if (!list) put(el, head, empty("Loading…"));
     else if (!all?.length) put(el, head, empty("No clients yet. Add one to get a key for your first app."), foot);
     else if (!list.length) put(el, head, empty("Nothing matches these filters."), foot);

@@ -1,0 +1,39 @@
+<p>Start with <code>sapi doctor</code>. It checks everything SAPI depends on and prints the fix for each problem.</p>
+<pre><code>sapi doctor     # every check, with fixes
+sapi status     # the short version
+sapi alerts     # anything unusual from the last 7 days</code></pre>
+<p>On a Mac, the background service writes its log to <code>~/.local/share/sapi/logs/sapi.log</code>; on Linux, <code>journalctl --user -u sapi</code> shows it. It holds no prompts or replies.</p>
+
+<h2 id="errors">Errors your app might get</h2>
+<p>Errors come back in your SDK's own format, with one of these kinds:</p>
+<table>
+  <thead><tr><th>Kind</th><th>What it means</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td><code>unauthorized</code> (401)</td><td>No valid SAPI key: it was missing, turned off, expired or replaced</td><td>Check the key the app sends; if it's lost, rotate it</td></tr>
+    <tr><td><code>forbidden</code> (403)</td><td>The key can't use this model or subscription, or a web page made the call</td><td>Widen the key's scope, or call SAPI from the app itself</td></tr>
+    <tr><td><code>not_found</code> (404)</td><td>No such address or model name</td><td>Use a name from <code>GET /v1/models</code></td></tr>
+    <tr><td><code>bad_request</code> (400)</td><td>The request didn't fit the API, or asked for tools, images or JSON output</td><td>Check the SDK version and what the app sends</td></tr>
+    <tr><td><code>rate_limited</code> (429)</td><td>The app went over its per-minute or at-once limit</td><td>Slow it down, or raise its limit</td></tr>
+    <tr><td><code>client_budget_exceeded</code> (429)</td><td>The app used up its daily budget</td><td>Raise the budget, or wait until midnight</td></tr>
+    <tr><td><code>provider_window_exhausted</code> (429)</td><td>Your plan's usage limit is reached</td><td>Wait for the reset shown on the dashboard, or use the other subscription</td></tr>
+    <tr><td><code>provider_paused</code> (503)</td><td>That subscription was paused with a kill switch</td><td><code>sapi resume</code>, or the switch on the dashboard</td></tr>
+    <tr><td><code>provider_not_ready</code> (503)</td><td>Not signed in, or a readiness check failed</td><td>Run <code>sapi doctor</code></td></tr>
+    <tr><td><code>upstream_error</code> (502)</td><td>The provider failed, or answered with something unusable</td><td>Retry; if it keeps happening, run <code>sapi doctor</code></td></tr>
+    <tr><td><code>timeout</code> (504)</td><td>No reply in time</td><td>Retry, or raise the timeout in the config</td></tr>
+  </tbody>
+</table>
+
+<h2 id="common">Common questions</h2>
+<h3>"Claude isn't signed in for sapi"</h3>
+<p>Run <code>sapi login claude</code>. SAPI uses its own Claude profile, so signing in to the Claude app or your own <code>claude</code> tool doesn't count.</p>
+<h3>The <code>sapi</code> command isn't found</h3>
+<p>Add the shortcut from <a href="/docs/#shortcut">Getting started</a>, or run <code>bun src/cli.ts …</code> from the <code>sapi</code> folder.</p>
+<h3>The dashboard asks me to sign in</h3>
+<p>Run <code>sapi dashboard</code> for a new link. Links work once, for five minutes, and restarting SAPI signs you out.</p>
+<h3>My app gets "connection refused"</h3>
+<p>SAPI isn't running, or the app isn't on this computer. Check <code>sapi status</code>; to reach SAPI on another machine, use an SSH tunnel (see <a href="/docs/linux/#from-your-laptop">Linux and servers</a>).</p>
+
+<h2 id="uninstall">Uninstall</h2>
+<pre><code>sapi uninstall            # removes the background service, keeps your data
+sapi uninstall --purge    # also deletes keys and logs, and signs SAPI's Claude profile out</code></pre>
+<p>Then delete the <code>sapi</code> folder you cloned, and the shortcut line in <code>~/.zshrc</code>.</p>

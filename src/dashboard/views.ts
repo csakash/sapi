@@ -130,7 +130,9 @@ async function readiness(ctx: DashboardContext, provider: string, force = false)
     // The Claude adapter takes a "skip the cache" flag; others ignore the extra argument.
     const check = a.checkReady as (this: typeof a, skipCache?: boolean) => Promise<Readiness>;
     const r = await check.call(a, force);
-    return r.ready ? { ready: true, health: r.detail } : { ready: false, health: `${r.reason}. Fix: ${r.fix}` };
+    return r.ready
+      ? { ready: true, health: r.detail }
+      : { ready: false, health: `${r.reason.replace(/\.$/, "")}. Fix: ${r.fix}` };
   } catch {
     return { ready: false, health: "The readiness check failed. Run: sapi doctor" };
   }

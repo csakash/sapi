@@ -389,7 +389,7 @@ function filterRow() {
     h('div', { class: 'fgroup' }, h('span', { class: 'fl' }, 'Client'), sel),
     seg('Provider', 'provider', [['all', 'All'], ['claude', 'Claude'], ['chatgpt', 'ChatGPT']]),
     h('button', { type: 'button', class: 'toggle', 'aria-pressed': String(state.live), onclick: () => { state.live = !state.live; render(); } }, h('span', { class: 'd' }), state.live ? 'Live' : 'Paused'),
-    h('span', { class: 'note' }, `Showing the ${RANGES[state.range].label}`));
+  );
 }
 
 /* ---------- limits ---------- */
@@ -414,7 +414,7 @@ function limitCard(pid) {
   const p = projection(L);
   card.append(h('div', { class: 'proj' }, statusIcon(p.status), h('span', null, p.text)));
   card.append(h('div', { class: 'spark', id: 'spark-' + pid }));
-  card.append(h('div', { class: 'share' }, h('h4', null, 'This 5-hour window, by client'), shareRows(L)));
+  card.append(h('div', { class: 'share' }, h('h4', null, 'By client, this 5-hour window'), shareRows(L)));
   return card;
 }
 function shareRows(L) {
@@ -660,7 +660,7 @@ function fillClientsCard() {
       h('td', { class: 'muted' }, lastSeen(c.id)));
   });
   el.replaceChildren(
-    h('div', { class: 'card-head' }, h('h3', null, 'Clients'), h('span', { class: 'sub' }, `${RANGES[state.range].label} · click a row to filter`),
+    h('div', { class: 'card-head' }, h('h3', null, 'Clients'), h('span', { class: 'sub' }, RANGES[state.range].label),
       h('div', { class: 'right' }, h('button', { type: 'button', class: 'linkbtn', onclick: () => go('clients') }, 'Manage keys and budgets →'))),
     h('div', { class: 'tbl-wrap' }, h('table', { class: 't' },
       h('thead', null, h('tr', null, h('th', null, 'Client'), h('th', null, 'SDK seen'), h('th', { class: 'num' }, 'Requests'), h('th', { class: 'num' }, 'Tokens in / out'),
@@ -718,7 +718,7 @@ function fillLive(newId) {
   const el = document.getElementById('live-card'); if (!el) return;
   const rows = LOG.filter(r => matchFilters(r)).slice(0, 8);
   el.replaceChildren(
-    h('div', { class: 'card-head' }, h('h3', null, 'Live requests'), h('span', { class: 'sub' }, state.live ? 'new calls appear as they finish' : 'paused'),
+    h('div', { class: 'card-head' }, h('h3', null, 'Live requests'), state.live ? null : h('span', { class: 'sub' }, 'paused'),
       h('div', { class: 'right' }, h('button', { type: 'button', class: 'linkbtn', onclick: () => go('requests') }, 'Open the request log →'))),
     rows.length ? reqTable(rows, newId, false) : h('div', { class: 'empty' }, 'No requests match these filters yet.'));
 }
@@ -726,7 +726,7 @@ function fillLive(newId) {
 /* ---------- views ---------- */
 function renderOverview(v) {
   v.append(
-    h('div', { class: 'section-label' }, h('b', null, 'Subscription limits'), 'account-wide, so the filters below don’t change them'),
+    h('div', { class: 'section-label' }, h('b', null, 'Subscription limits'), 'account-wide'),
     h('div', { class: 'grid limits' }, limitCard('claude'), limitCard('chatgpt')),
     filterRow(),
     h('div', { class: 'grid kpis', id: 'kpis' }),
@@ -749,7 +749,7 @@ function fillReqLog(newId) {
   const el = document.getElementById('req-card'); if (!el) return;
   const rows = LOG.filter(r => matchFilters(r, true));
   el.replaceChildren(
-    h('div', { class: 'card-head' }, h('h3', null, 'Request log'), h('span', { class: 'sub' }, `${fmtInt(rows.length)} shown · newest first · click a row for details · prompts and replies are not stored`)),
+    h('div', { class: 'card-head' }, h('h3', null, 'Request log'), h('span', { class: 'sub' }, `${fmtInt(rows.length)} matching`)),
     rows.length ? reqTable(rows.slice(0, reqShown), newId, true) : h('div', { class: 'empty' }, 'Nothing matches these filters.'),
     rows.length > reqShown ? h('div', { class: 'more' }, h('button', { type: 'button', class: 'btn', onclick: () => { reqShown += 50; fillReqLog(); } }, 'Load more')) : null);
 }
@@ -793,13 +793,12 @@ function fillKeys() {
   });
   el.replaceChildren(
     h('div', { class: 'card-head' }, h('h3', null, 'Clients and keys'),
-      h('span', { class: 'sub' }, 'One key per app, so each one’s usage, budget and errors stay separate. Only a hash of each key is stored.'),
       h('div', { class: 'right' }, h('button', { type: 'button', class: 'btn primary', disabled: CLIENTS.length >= 8, title: CLIENTS.length >= 8 ? 'The mockup stops at 8 clients' : null, onclick: openAddClient }, '+ Add client'))),
     h('div', { class: 'tbl-wrap' }, h('table', { class: 't' },
       h('thead', null, h('tr', null, h('th', null, 'Client'), h('th', null, 'Key'), h('th', null, 'SDK seen'), h('th', null, 'Created'), h('th', null, 'Last seen'),
         h('th', { class: 'num' }, `Requests (${state.range})`), h('th', null, 'Budget'), h('th', null, 'Status'), h('th', null, ''))),
       h('tbody', null, rows))),
-    h('div', { class: 'foot-note' }, 'Disabled keys get 401 unauthorized. Rotating issues a new key and revokes the old one at once.'));
+    h('div', { class: 'foot-note' }, 'Only a hash of each key is stored.'));
 }
 
 /* ---------- providers & security ---------- */
@@ -900,37 +899,32 @@ function securityChecks() {
 }
 function fillAlerts() {
   const el = document.getElementById('alerts-card'); if (!el) return;
+  const drop = a => { const i = ALERTS.indexOf(a); if (i >= 0) ALERTS.splice(i, 1); updateAlertsPill(); fillAlerts(); };
   put(el,
-    h('div', { class: 'card-head' }, h('h3', null, 'Alerts'), h('span', { class: 'sub' }, 'abnormal use, newest first'),
+    h('div', { class: 'card-head' }, h('h3', null, 'Alerts'), h('span', { class: 'sub' }, 'newest first'),
       ALERTS.length ? h('div', { class: 'right' }, h('button', { type: 'button', class: 'linkbtn', onclick: () => { ALERTS.length = 0; updateAlertsPill(); fillAlerts(); } }, 'Dismiss all')) : null),
     ALERTS.length ? ALERTS.map(a => h('div', { class: 'alert-row' }, statusIcon(a.status),
-      h('div', null, h('b', null, a.title), ' · ', a.text),
-      h('button', { type: 'button', class: 'linkbtn', onclick: () => { const i = ALERTS.indexOf(a); if (i >= 0) ALERTS.splice(i, 1); updateAlertsPill(); fillAlerts(); } }, 'Dismiss'),
-      h('span', { class: 'at' }, `${when(a.t)} · ${ago(a.t)}`)))
-      : h('div', { class: 'empty' }, 'No alerts. They fire on request spikes, blocked egress, refused cross-site requests, new SDK fingerprints, budget halts and kill-switch use.'),
-    h('div', { class: 'foot-note' }, 'Can also go to a desktop notification or a webhook, if you turn that on.'));
+      h('div', { class: 'head' }, h('b', null, a.title)),
+      h('span', { class: 'at', title: when(a.t) }, ago(a.t)),
+      h('button', { type: 'button', class: 'x small', title: 'Dismiss', 'aria-label': 'Dismiss: ' + a.title, onclick: () => drop(a) }, '×'),
+      h('button', { type: 'button', class: 'txt', 'aria-expanded': 'false', title: a.text, onclick: e => { const b = e.currentTarget; b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true')); } }, a.text)))
+      : h('div', { class: 'empty' }, 'No alerts. All quiet.'));
 }
 function renderProviders(v) {
   v.append(
-    h('div', { class: 'section-label' }, h('b', null, 'Providers'), 'kill switches stop in-flight requests and refuse new ones',
+    h('div', { class: 'section-label' }, h('b', null, 'Providers'),
       h('button', { type: 'button', class: 'btn' + (PAUSED.all ? ' primary' : ''), onclick: () => {
         PAUSED.all = !PAUSED.all;
         if (PAUSED.all) addAlert('warning', 'Kill switch used', 'Everything paused from the dashboard. All new requests get 503 provider_paused.');
         render();
       } }, PAUSED.all ? 'Resume everything' : 'Pause everything')),
     h('div', { class: 'grid pgrid' }, providerCard('claude'), providerCard('chatgpt')),
-    h('div', { class: 'section-label', style: 'margin-top:18px' }, h('b', null, 'Coming later'), 'direct providers plug into the same adapter interface'),
-    h('div', { class: 'grid later-grid' }, LATER.map(([name, ver, desc]) => h('div', { class: 'card later-card' },
-      h('div', { class: 'lh' }, h('h3', null, name), h('span', { class: 'ver' }, ver)),
-      h('p', null, desc),
-      h('button', { type: 'button', class: 'btn small', disabled: true, title: `Planned for ${ver}` }, 'Add provider')))),
-    h('div', { class: 'grid main-row' },
-      h('div', { class: 'card' },
-        h('div', { class: 'card-head' }, h('h3', null, 'Security posture'), h('span', { class: 'sub' }, 'the same checks as sapi doctor, kept live')),
-        securityChecks().map(([st, lbl, det]) => h('div', { class: 'check-row' }, statusIcon(st), h('span', { class: 'lbl' }, lbl), h('span', { class: 'det' }, det)))),
-      h('div', { class: 'card', id: 'alerts-card' })),
+    h('div', { class: 'card mt', id: 'alerts-card' }),
     h('div', { class: 'card mt' },
-      h('div', { class: 'card-head' }, h('h3', null, 'Egress allowlist'), h('span', { class: 'sub' }, 'every outbound connection goes through sapi’s proxy · hosts come from provider manifests')),
+      h('div', { class: 'card-head' }, h('h3', null, 'Security posture'), h('span', { class: 'sub' }, 'same as sapi doctor')),
+        securityChecks().map(([st, lbl, det]) => h('div', { class: 'check-row' }, statusIcon(st), h('span', { class: 'lbl' }, lbl), h('span', { class: 'det', title: det }, det)))),
+    h('div', { class: 'card mt' },
+      h('div', { class: 'card-head' }, h('h3', null, 'Egress allowlist'), h('span', { class: 'sub' }, 'outbound connections today')),
       h('div', { class: 'tbl-wrap' }, h('table', { class: 't' },
         h('thead', null, h('tr', null, h('th', null, 'Host'), h('th', null, 'Used by'), h('th', null, 'Status'), h('th', { class: 'num' }, 'Allowed today'), h('th', { class: 'num' }, 'Blocked today'))),
         h('tbody', null, EGRESS.map(e => h('tr', null,
@@ -939,7 +933,12 @@ function renderProviders(v) {
           h('td', null, e.allowed ? h('span', { class: 'st' }, statusIcon('good'), 'Allowed') : h('span', { class: 'st' }, statusIcon('serious'), 'Blocked · not on the allowlist')),
           h('td', { class: 'num' }, fmtInt(e.ok)),
           h('td', { class: 'num' }, fmtInt(e.blocked))))))),
-      h('div', { class: 'foot-note' }, 'Private, link-local and cloud-metadata addresses are always refused, even if a hostname resolves to one.')));
+      h('div', { class: 'foot-note' }, 'Private and cloud-metadata addresses are always refused.')),
+    h('div', { class: 'section-label', style: 'margin-top:18px' }, h('b', null, 'Coming later')),
+    h('div', { class: 'grid later-grid' }, LATER.map(([name, ver, desc]) => h('div', { class: 'card later-card' },
+      h('div', { class: 'lh' }, h('h3', null, name), h('span', { class: 'ver' }, ver)),
+      h('p', null, desc),
+      h('button', { type: 'button', class: 'btn small', disabled: true, title: `Planned for ${ver}` }, 'Add provider')))));
   fillAlerts();
 }
 

@@ -1,0 +1,49 @@
+<p>Everything the <code>sapi</code> command does. <code>sapi --help</code> prints the same list, and <code>sapi &lt;command&gt; --help</code> where a command has more options.</p>
+
+<h2 id="getting-started">Getting started</h2>
+<table>
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>sapi setup</code></td><td>Guided setup: checks, Claude sign-in, a test call, your first key, the background service. <code>--yes</code> takes every default; <code>--providers claude-sub,chatgpt-sub</code> adds ChatGPT</td></tr>
+    <tr><td><code>sapi doctor</code></td><td>Checks everything; each problem comes with its fix. <code>--json</code> for scripts</td></tr>
+    <tr><td><code>sapi connect &lt;app&gt;</code></td><td>Setup snippets for curl, Python, Node, LangChain, the Vercel AI SDK and Anthropic. <code>--new-key</code> replaces a lost key</td></tr>
+  </tbody>
+</table>
+
+<h2 id="running">Running</h2>
+<table>
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>sapi start</code></td><td>Starts the background service (or runs in this terminal with <code>--foreground</code>)</td></tr>
+    <tr><td><code>sapi stop</code></td><td>Stops the background service</td></tr>
+    <tr><td><code>sapi status</code></td><td>Is it running, is Claude signed in, how many apps and alerts</td></tr>
+    <tr><td><code>sapi dashboard</code></td><td>Opens the dashboard, signed in. <code>--no-open</code> just prints the link</td></tr>
+    <tr><td><code>sapi alerts</code></td><td>Anything unusual from the last 7 days</td></tr>
+    <tr><td><code>sapi service install|uninstall|status</code></td><td>The background service on its own</td></tr>
+    <tr><td><code>sapi login claude</code></td><td>Signs in SAPI's own Claude profile; your normal Claude setup is untouched</td></tr>
+    <tr><td><code>sapi login chatgpt</code></td><td>Sign in with ChatGPT. <code>--ssh</code> for a server; <code>--export</code> and <code>--import</code> to move a sign-in</td></tr>
+    <tr><td><code>sapi logout chatgpt</code></td><td>Revokes and deletes the ChatGPT sign-in</td></tr>
+  </tbody>
+</table>
+
+<h2 id="apps">Apps, keys and limits</h2>
+<table>
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>sapi clients add &lt;app&gt;</code></td><td>A new key, shown once. Budgets and scope: see <a href="/docs/keys/">Apps, keys and limits</a></td></tr>
+    <tr><td><code>sapi clients list</code></td><td>Your apps; keys shown by prefix only</td></tr>
+    <tr><td><code>sapi clients rotate &lt;app&gt;</code></td><td>A new key; the old one stops working at once</td></tr>
+    <tr><td><code>sapi clients disable|enable &lt;app&gt;</code></td><td>Turns a key off or back on</td></tr>
+    <tr><td><code>sapi pause</code></td><td>Kill switch: everything, or <code>--provider ID</code> or <code>--client NAME</code></td></tr>
+    <tr><td><code>sapi resume</code></td><td>Undoes a pause, the same way</td></tr>
+  </tbody>
+</table>
+
+<h2 id="removing">Removing</h2>
+<table>
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>sapi uninstall</code></td><td>Removes the background service; keeps your config, keys and logs</td></tr>
+    <tr><td><code>sapi uninstall --purge</code></td><td>Also deletes keys and logs, and signs SAPI's Claude profile out. Asks first</td></tr>
+  </tbody>
+</table>

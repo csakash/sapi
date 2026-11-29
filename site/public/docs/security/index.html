@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy and security · SAPI docs</title>
+<meta name="description" content="What SAPI keeps, what it never touches, and how to use it fairly.">
+<meta name="theme-color" content="#0F6FAE">
+<link rel="canonical" href="https://sapi.motiontic.com/docs/security/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="sky">
+  <nav class="topnav" aria-label="Site">
+    <a class="brand" href="/">sapi</a>
+    <span class="links"><a href="/">Home</a><a href="/docs/" aria-current="page">Docs</a><a href="/demo/">Demo</a><a href="https://github.com/csakash/sapi">GitHub</a></span>
+  </nav>
+  <div class="intro">
+    <p class="kicker">docs · reference</p>
+    <h1>Privacy and security</h1>
+    <p class="lede">What SAPI keeps, what it never touches, and how to use it fairly.</p>
+  </div>
+  <svg class="clouds" aria-hidden="true" viewBox="0 0 1440 140" preserveAspectRatio="xMidYMax slice"><g fill="#E58BB7"><circle cx="-16" cy="124" r="46"></circle><circle cx="77" cy="118" r="60"></circle><circle cx="170" cy="112" r="74"></circle><circle cx="260" cy="125" r="53"></circle><circle cx="353" cy="119" r="67"></circle><circle cx="444" cy="108" r="46"></circle><circle cx="537" cy="126" r="60"></circle><circle cx="630" cy="120" r="74"></circle><circle cx="720" cy="109" r="53"></circle><circle cx="813" cy="127" r="67"></circle><circle cx="904" cy="116" r="46"></circle><circle cx="997" cy="110" r="60"></circle><circle cx="1090" cy="128" r="74"></circle><circle cx="1180" cy="117" r="53"></circle><circle cx="1273" cy="111" r="67"></circle><circle cx="1364" cy="124" r="46"></circle><circle cx="1457" cy="118" r="60"></circle></g><g fill="#F9C79A"><circle cx="-23" cy="114" r="46"></circle><circle cx="68" cy="105" r="60"></circle><circle cx="160" cy="96" r="74"></circle><circle cx="253" cy="114" r="53"></circle><circle cx="344" cy="105" r="67"></circle><circle cx="437" cy="98" r="46"></circle><circle cx="528" cy="113" r="60"></circle><circle cx="620" cy="104" r="74"></circle><circle cx="713" cy="98" r="53"></circle><circle cx="804" cy="113" r="67"></circle><circle cx="897" cy="106" r="46"></circle><circle cx="988" cy="97" r="60"></circle><circle cx="1080" cy="112" r="74"></circle><circle cx="1173" cy="106" r="53"></circle><circle cx="1264" cy="97" r="67"></circle><circle cx="1357" cy="114" r="46"></circle><circle cx="1448" cy="105" r="60"></circle></g><g fill="#F2A7CB"><circle cx="-18" cy="121" r="43"></circle><circle cx="75" cy="114" r="56"></circle><circle cx="168" cy="106" r="70"></circle><circle cx="259" cy="121" r="50"></circle><circle cx="351" cy="114" r="63"></circle><circle cx="442" cy="105" r="43"></circle><circle cx="535" cy="122" r="56"></circle><circle cx="628" cy="114" r="70"></circle><circle cx="719" cy="105" r="50"></circle><circle cx="811" cy="122" r="63"></circle><circle cx="902" cy="113" r="43"></circle><circle cx="995" cy="106" r="56"></circle><circle cx="1088" cy="122" r="70"></circle><circle cx="1179" cy="113" r="50"></circle><circle cx="1271" cy="106" r="63"></circle><circle cx="1362" cy="121" r="43"></circle><circle cx="1455" cy="114" r="56"></circle></g></svg>
+</header>
+<div class="layout">
+  <nav class="side" aria-label="Docs">
+      <p class="group">Start</p><ul><li><a href="/docs/">Getting started</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/models/">Models and endpoints</a></li></ul>
+      <p class="group">Use</p><ul><li><a href="/docs/keys/">Apps, keys and limits</a></li><li><a href="/docs/dashboard/">The dashboard</a></li><li><a href="/docs/chatgpt/">ChatGPT</a></li><li><a href="/docs/linux/">Linux and servers</a></li></ul>
+      <p class="group">Reference</p><ul><li><a href="/docs/commands/">Commands</a></li><li><a href="/docs/troubleshooting/">Troubleshooting</a></li><li><a href="/docs/security/" aria-current="page">Privacy and security</a></li></ul>
+  </nav>
+  <main id="content" class="doc">
+<p>SAPI is built for one person: your subscriptions, your apps, your computer. Here's what that means in practice.</p>
+
+<h2 id="fair-use">Use it fairly</h2>
+<ul>
+  <li><strong>Only for your own apps.</strong> Don't share SAPI, host it for others, or send other people's requests through your plan. Anthropic's terms forbid routing requests through subscription credentials on behalf of other users.</li>
+  <li><strong>Read the providers' terms yourself.</strong> They don't mention local tools like this one. SAPI stays as close to them as it can: one user, the unmodified official <code>claude</code> tool, ordinary use.</li>
+  <li><strong>Your plan's limits still apply.</strong> SAPI uses the same allowance as the Claude and ChatGPT apps.</li>
+</ul>
+
+<h2 id="what-it-keeps">What SAPI keeps</h2>
+<ul>
+  <li><strong>Never your prompts or replies.</strong> They pass through and are gone.</li>
+  <li><strong>A small log of each request:</strong> which app, which model, when, how many tokens, how long it took, and any error. It's tamper-evident: each row is chained to the last, so an edit shows up as an alert.</li>
+  <li><strong>Keys as hashes only,</strong> so a key can't be read back, even by you.</li>
+  <li>Everything lives in <code>~/.config/sapi</code> and <code>~/.local/share/sapi</code>, readable only by you.</li>
+</ul>
+
+<h2 id="sign-ins">Your sign-ins</h2>
+<ul>
+  <li><strong>Claude:</strong> you sign in inside the official <code>claude</code> tool, in a profile only SAPI uses. SAPI never reads, stores or forwards that login.</li>
+  <li><strong>ChatGPT:</strong> you sign in on OpenAI's own page. The sign-in is kept in your system's keychain and never printed or logged.</li>
+</ul>
+
+<h2 id="protections">Built-in protections</h2>
+<ul>
+  <li><strong>Only your computer can reach it.</strong> SAPI listens on <code>127.0.0.1</code>, every request needs a key, and web pages are refused.</li>
+  <li><strong>Claude runs in a sandbox:</strong> an empty working folder, a minimal environment, no tools and no plugins.</li>
+  <li><strong>Outgoing connections are limited</strong> to each provider's own servers. Anything else is refused and raises an alert.</li>
+  <li><strong>The dashboard</strong> uses a one-time sign-in link and a strict page policy, and shows request data as plain text only.</li>
+  <li><strong>No telemetry.</strong> SAPI never phones home, and this website has no analytics.</li>
+</ul>
+<p>SAPI is built to the <a href="https://github.com/csakash/sapi/blob/main/ARI42.md">ARI-42</a> security requirements for AI software, and its tests check them on every change.</p>
+
+<h2 id="report">Found a security problem?</h2>
+<p>Please report it privately, as <a href="https://github.com/csakash/sapi/blob/main/SECURITY.md">SECURITY.md</a> describes, rather than in a public issue.</p>
+    <nav class="pager" aria-label="Previous and next page"><a class="prev" href="/docs/troubleshooting/"><span>Previous</span>Troubleshooting</a><span></span></nav>
+  </main>
+</div>
+<footer class="foot">
+  <span class="brand">sapi</span>
+  <p>Subscription API. Free and open source under the Apache 2.0 license. Not affiliated with Anthropic or OpenAI; their names only describe compatibility.</p>
+  <span class="links"><a href="/">Home</a><a href="/demo/">Demo</a><a href="https://github.com/csakash/sapi">GitHub</a><a href="https://github.com/csakash/sapi/blob/main/SECURITY.md">Security</a></span>
+</footer>
+</body>
+</html>

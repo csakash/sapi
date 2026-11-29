@@ -1,0 +1,42 @@
+<p>The dashboard runs inside SAPI on your computer, at <code>http://127.0.0.1:8787</code>. Nothing about it is online. You can <a href="/demo/">click around a demo with sample data</a> first.</p>
+
+<h2 id="open">Open it</h2>
+<pre><code>sapi dashboard</code></pre>
+<p>Your browser opens, already signed in. The link inside works once, for five minutes.</p>
+<ul>
+  <li><strong>Opened in the wrong browser?</strong> Run <code>sapi dashboard --no-open</code>, copy the link it prints, and paste it into the sign-in box.</li>
+  <li><strong>On a server over SSH?</strong> It prints the link and a port-forward command to run on your laptop: <code>ssh -N -L 8787:127.0.0.1:8787 you@server</code>.</li>
+  <li><strong>Staying signed in:</strong> up to a day in that browser (8 hours if idle). Restarting SAPI signs you out.</li>
+</ul>
+
+<h2 id="sections">What's on it</h2>
+<table>
+  <thead><tr><th>Section</th><th>What you see</th></tr></thead>
+  <tbody>
+    <tr><td>Overview</td><td>Claude's 5-hour and weekly limits, and whether you'll run out at your current pace; requests, success rate, tokens and speed; requests by app; errors by kind; your apps; live requests</td></tr>
+    <tr><td>Requests</td><td>A searchable log of every call (never its content), with the details of each</td></tr>
+    <tr><td>Clients</td><td>Your apps and keys: add, rotate, turn off, and set budgets</td></tr>
+    <tr><td>Providers &amp; security</td><td>Kill switches, alerts, the same checks as <code>sapi doctor</code>, and what SAPI's processes connected to</td></tr>
+  </tbody>
+</table>
+<p>ChatGPT doesn't report its usage limits, so the dashboard shows only whether one was reached.</p>
+
+<h2 id="alerts">Alerts</h2>
+<p>Alerts appear on the Providers &amp; security page and as a count in the menu. <code>sapi alerts</code> lists them in the terminal. Dismissing one hides it until it happens again.</p>
+<table>
+  <thead><tr><th>Alert</th><th>When it shows up</th></tr></thead>
+  <tbody>
+    <tr><td>Blocked egress</td><td>Something tried to reach a server that isn't on its allowlist</td></tr>
+    <tr><td>Kill switch used</td><td>Anything was paused, from the terminal or the dashboard</td></tr>
+    <tr><td>Budget halt</td><td>An app hit its daily request or token budget</td></tr>
+    <tr><td>Rate limit reached</td><td>An app was held back 10 times in an hour by its per-minute or at-once limit</td></tr>
+    <tr><td>Usage limit reached</td><td>Claude or ChatGPT reported that your plan's limit was reached</td></tr>
+    <tr><td>Requests with bad keys</td><td>5 or more calls with a missing or wrong key in an hour</td></tr>
+    <tr><td>Cross-site requests refused</td><td>A web page tried to call SAPI</td></tr>
+    <tr><td>Failed dashboard sign-in</td><td>Someone used a wrong or expired sign-in link</td></tr>
+    <tr><td>Request spike</td><td>An app sent 30+ requests in 10 minutes, 3 times its usual rate</td></tr>
+    <tr><td>New SDK fingerprint</td><td>A key was used by different software than usual. If that wasn't you, rotate the key.</td></tr>
+    <tr><td>Unsafe Claude start stopped</td><td>A Claude process started with tools available, and SAPI stopped it</td></tr>
+    <tr><td>Log tampering detected</td><td>SAPI's request or event log was changed outside SAPI</td></tr>
+  </tbody>
+</table>

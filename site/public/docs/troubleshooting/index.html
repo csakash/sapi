@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · SAPI docs</title>
+<meta name="description" content="What each error means and how to fix it.">
+<meta name="theme-color" content="#0F6FAE">
+<link rel="canonical" href="https://sapi.motiontic.com/docs/troubleshooting/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="sky">
+  <nav class="topnav" aria-label="Site">
+    <a class="brand" href="/">sapi</a>
+    <span class="links"><a href="/">Home</a><a href="/docs/" aria-current="page">Docs</a><a href="/demo/">Demo</a><a href="https://github.com/csakash/sapi">GitHub</a></span>
+  </nav>
+  <div class="intro">
+    <p class="kicker">docs · reference</p>
+    <h1>Troubleshooting</h1>
+    <p class="lede">What each error means and how to fix it.</p>
+  </div>
+  <svg class="clouds" aria-hidden="true" viewBox="0 0 1440 140" preserveAspectRatio="xMidYMax slice"><g fill="#E58BB7"><circle cx="-16" cy="124" r="46"></circle><circle cx="77" cy="118" r="60"></circle><circle cx="170" cy="112" r="74"></circle><circle cx="260" cy="125" r="53"></circle><circle cx="353" cy="119" r="67"></circle><circle cx="444" cy="108" r="46"></circle><circle cx="537" cy="126" r="60"></circle><circle cx="630" cy="120" r="74"></circle><circle cx="720" cy="109" r="53"></circle><circle cx="813" cy="127" r="67"></circle><circle cx="904" cy="116" r="46"></circle><circle cx="997" cy="110" r="60"></circle><circle cx="1090" cy="128" r="74"></circle><circle cx="1180" cy="117" r="53"></circle><circle cx="1273" cy="111" r="67"></circle><circle cx="1364" cy="124" r="46"></circle><circle cx="1457" cy="118" r="60"></circle></g><g fill="#F9C79A"><circle cx="-23" cy="114" r="46"></circle><circle cx="68" cy="105" r="60"></circle><circle cx="160" cy="96" r="74"></circle><circle cx="253" cy="114" r="53"></circle><circle cx="344" cy="105" r="67"></circle><circle cx="437" cy="98" r="46"></circle><circle cx="528" cy="113" r="60"></circle><circle cx="620" cy="104" r="74"></circle><circle cx="713" cy="98" r="53"></circle><circle cx="804" cy="113" r="67"></circle><circle cx="897" cy="106" r="46"></circle><circle cx="988" cy="97" r="60"></circle><circle cx="1080" cy="112" r="74"></circle><circle cx="1173" cy="106" r="53"></circle><circle cx="1264" cy="97" r="67"></circle><circle cx="1357" cy="114" r="46"></circle><circle cx="1448" cy="105" r="60"></circle></g><g fill="#F2A7CB"><circle cx="-18" cy="121" r="43"></circle><circle cx="75" cy="114" r="56"></circle><circle cx="168" cy="106" r="70"></circle><circle cx="259" cy="121" r="50"></circle><circle cx="351" cy="114" r="63"></circle><circle cx="442" cy="105" r="43"></circle><circle cx="535" cy="122" r="56"></circle><circle cx="628" cy="114" r="70"></circle><circle cx="719" cy="105" r="50"></circle><circle cx="811" cy="122" r="63"></circle><circle cx="902" cy="113" r="43"></circle><circle cx="995" cy="106" r="56"></circle><circle cx="1088" cy="122" r="70"></circle><circle cx="1179" cy="113" r="50"></circle><circle cx="1271" cy="106" r="63"></circle><circle cx="1362" cy="121" r="43"></circle><circle cx="1455" cy="114" r="56"></circle></g></svg>
+</header>
+<div class="layout">
+  <nav class="side" aria-label="Docs">
+      <p class="group">Start</p><ul><li><a href="/docs/">Getting started</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/models/">Models and endpoints</a></li></ul>
+      <p class="group">Use</p><ul><li><a href="/docs/keys/">Apps, keys and limits</a></li><li><a href="/docs/dashboard/">The dashboard</a></li><li><a href="/docs/chatgpt/">ChatGPT</a></li><li><a href="/docs/linux/">Linux and servers</a></li></ul>
+      <p class="group">Reference</p><ul><li><a href="/docs/commands/">Commands</a></li><li><a href="/docs/troubleshooting/" aria-current="page">Troubleshooting</a></li><li><a href="/docs/security/">Privacy and security</a></li></ul>
+  </nav>
+  <main id="content" class="doc">
+<p>Start with <code>sapi doctor</code>. It checks everything SAPI depends on and prints the fix for each problem.</p>
+<pre><code>sapi doctor     # every check, with fixes
+sapi status     # the short version
+sapi alerts     # anything unusual from the last 7 days</code></pre>
+<p>On a Mac, the background service writes its log to <code>~/.local/share/sapi/logs/sapi.log</code>; on Linux, <code>journalctl --user -u sapi</code> shows it. It holds no prompts or replies.</p>
+
+<h2 id="errors">Errors your app might get</h2>
+<p>Errors come back in your SDK's own format, with one of these kinds:</p>
+<table>
+  <thead><tr><th>Kind</th><th>What it means</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td><code>unauthorized</code> (401)</td><td>No valid SAPI key: it was missing, turned off, expired or replaced</td><td>Check the key the app sends; if it's lost, rotate it</td></tr>
+    <tr><td><code>forbidden</code> (403)</td><td>The key can't use this model or subscription, or a web page made the call</td><td>Widen the key's scope, or call SAPI from the app itself</td></tr>
+    <tr><td><code>not_found</code> (404)</td><td>No such address or model name</td><td>Use a name from <code>GET /v1/models</code></td></tr>
+    <tr><td><code>bad_request</code> (400)</td><td>The request didn't fit the API, or asked for tools, images or JSON output</td><td>Check the SDK version and what the app sends</td></tr>
+    <tr><td><code>rate_limited</code> (429)</td><td>The app went over its per-minute or at-once limit</td><td>Slow it down, or raise its limit</td></tr>
+    <tr><td><code>client_budget_exceeded</code> (429)</td><td>The app used up its daily budget</td><td>Raise the budget, or wait until midnight</td></tr>
+    <tr><td><code>provider_window_exhausted</code> (429)</td><td>Your plan's usage limit is reached</td><td>Wait for the reset shown on the dashboard, or use the other subscription</td></tr>
+    <tr><td><code>provider_paused</code> (503)</td><td>That subscription was paused with a kill switch</td><td><code>sapi resume</code>, or the switch on the dashboard</td></tr>
+    <tr><td><code>provider_not_ready</code> (503)</td><td>Not signed in, or a readiness check failed</td><td>Run <code>sapi doctor</code></td></tr>
+    <tr><td><code>upstream_error</code> (502)</td><td>The provider failed, or answered with something unusable</td><td>Retry; if it keeps happening, run <code>sapi doctor</code></td></tr>
+    <tr><td><code>timeout</code> (504)</td><td>No reply in time</td><td>Retry, or raise the timeout in the config</td></tr>
+  </tbody>
+</table>
+
+<h2 id="common">Common questions</h2>
+<h3>"Claude isn't signed in for sapi"</h3>
+<p>Run <code>sapi login claude</code>. SAPI uses its own Claude profile, so signing in to the Claude app or your own <code>claude</code> tool doesn't count.</p>
+<h3>The <code>sapi</code> command isn't found</h3>
+<p>Add the shortcut from <a href="/docs/#shortcut">Getting started</a>, or run <code>bun src/cli.ts …</code> from the <code>sapi</code> folder.</p>
+<h3>The dashboard asks me to sign in</h3>
+<p>Run <code>sapi dashboard</code> for a new link. Links work once, for five minutes, and restarting SAPI signs you out.</p>
+<h3>My app gets "connection refused"</h3>
+<p>SAPI isn't running, or the app isn't on this computer. Check <code>sapi status</code>; to reach SAPI on another machine, use an SSH tunnel (see <a href="/docs/linux/#from-your-laptop">Linux and servers</a>).</p>
+
+<h2 id="uninstall">Uninstall</h2>
+<pre><code>sapi uninstall            # removes the background service, keeps your data
+sapi uninstall --purge    # also deletes keys and logs, and signs SAPI's Claude profile out</code></pre>
+<p>Then delete the <code>sapi</code> folder you cloned, and the shortcut line in <code>~/.zshrc</code>.</p>
+    <nav class="pager" aria-label="Previous and next page"><a class="prev" href="/docs/commands/"><span>Previous</span>Commands</a><a class="next" href="/docs/security/"><span>Next</span>Privacy and security</a></nav>
+  </main>
+</div>
+<footer class="foot">
+  <span class="brand">sapi</span>
+  <p>Subscription API. Free and open source under the Apache 2.0 license. Not affiliated with Anthropic or OpenAI; their names only describe compatibility.</p>
+  <span class="links"><a href="/">Home</a><a href="/demo/">Demo</a><a href="https://github.com/csakash/sapi">GitHub</a><a href="https://github.com/csakash/sapi/blob/main/SECURITY.md">Security</a></span>
+</footer>
+</body>
+</html>

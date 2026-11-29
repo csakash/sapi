@@ -207,8 +207,8 @@ export function fillReqLog(): void {
   fill("req-card", (el) => {
     const log = state.reqLog && logKey === logQuery() ? state.reqLog : null;
     const sub = log
-      ? `${fmtInt(log.total)} matching · ${fmtInt(log.rows.length)} shown · newest first · click a row for details · prompts and replies are not stored`
-      : "prompts and replies are not stored";
+      ? `${fmtInt(log.total)} matching${log.rows.length < log.total ? ` · ${fmtInt(log.rows.length)} shown` : ""}`
+      : "";
     const head = h("div", { class: "card-head" }, h("h3", null, "Request log"), h("span", { class: "sub" }, sub));
     if (!log) return void put(el, head, empty("Loading…"));
     if (!log.rows.length) {

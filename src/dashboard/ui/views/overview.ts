@@ -171,8 +171,15 @@ function shareRows(card: LimitCard): HTMLElement[] {
 function health(card: LimitCard): HTMLElement {
   if (isPaused(str(card.provider), card.paused === true))
     return h("span", { class: "health" }, statusIcon("warning"), "Paused with the kill switch");
-  if (!card.ready) return h("span", { class: "health" }, statusIcon("serious"), str(card.health) || "Not ready");
-  return h("span", { class: "health" }, statusIcon("good"), str(card.health) || "Ready");
+  const title = str(card.health) || null;
+  if (!card.ready)
+    return h(
+      "span",
+      { class: "health", title },
+      statusIcon("serious"),
+      h("span", null, str(card.health) || "Not ready"),
+    );
+  return h("span", { class: "health", title }, statusIcon("good"), h("span", null, str(card.health) || "Ready"));
 }
 
 /** One limit card. Its sparkline box is filled by drawSpark once it's on the page. */
@@ -191,7 +198,7 @@ export function limitCard(card: LimitCard): { el: HTMLElement; spark: HTMLElemen
       ? h("div", { class: "proj" }, statusIcon(projKind), h("span", null, str(proj.text)))
       : null,
     spark,
-    h("div", { class: "share" }, h("h4", null, "This 5-hour window, by client"), shareRows(card)),
+    h("div", { class: "share" }, h("h4", null, "By client, this 5-hour window"), shareRows(card)),
   );
   return { el, spark };
 }
@@ -392,16 +399,11 @@ function fillErrors(): void {
               h("span", { class: "k" }, kind),
               h("span", { class: "c" }, fmtInt(e.count)),
               info
-                ? h("div", { class: "m" }, `${info.label} · ${code} · ${info.message}`)
+                ? h("div", { class: "m", title: info.message }, `${info.label} · ${code} · ${info.message}`)
                 : h("div", { class: "m" }, code ? String(code) : ""),
             );
           })
         : empty("No errors in this range."),
-      h(
-        "div",
-        { class: "foot-note" },
-        "Budget and window errors are refused in milliseconds. No CLI process is started.",
-      ),
     );
   });
 }
@@ -475,7 +477,7 @@ function fillClientsCard(): void {
       "div",
       { class: "card-head" },
       h("h3", null, "Clients"),
-      h("span", { class: "sub" }, `${RANGE_META[state.range].label} · click a row to filter`),
+      h("span", { class: "sub" }, RANGE_META[state.range].label),
       h(
         "div",
         { class: "right" },
@@ -512,7 +514,7 @@ function fillLive(): void {
       "div",
       { class: "card-head" },
       h("h3", null, "Live requests"),
-      h("span", { class: "sub" }, state.live ? "new calls appear as they finish" : "paused"),
+      state.live ? null : h("span", { class: "sub" }, "paused"),
       h(
         "div",
         { class: "right" },
@@ -551,12 +553,7 @@ export const refillLimits = fillLimits;
 
 export function renderOverview(v: HTMLElement): void {
   v.append(
-    h(
-      "div",
-      { class: "section-label" },
-      h("b", null, "Subscription limits"),
-      "account-wide, so the filters below don’t change them",
-    ),
+    h("div", { class: "section-label" }, h("b", null, "Subscription limits"), "account-wide"),
     h("div", { class: "grid limits", id: "limits" }),
     filterRow(),
     h("div", { class: "grid kpis", id: "kpis" }),
