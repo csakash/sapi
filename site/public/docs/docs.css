@@ -1,8 +1,5 @@
 /* SAPI docs: the landing page's look (painted sky, warm paper, ink outlines), one theme. */
 :root {
-  --sky-1: #0f6fae;
-  --sky-2: #1a7dbe;
-  --sky-3: #4ca8de;
   --paper: #fbf8f3;
   --card: #ffffff;
   --ink: #1d1a16;
@@ -53,13 +50,35 @@ a:hover {
   left: 12px;
 }
 
-/* sky header */
-.sky {
+/* the header: the painted landscape on top, fading into the page */
+.scene {
   position: relative;
+  padding: 0 24px 8px;
+  color: var(--ink);
+}
+.scene .art {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(220px, 26vw, 360px);
+}
+.scene .art {
   overflow: hidden;
-  padding: 0 24px 96px;
-  background: linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 50%, var(--sky-3) 100%);
-  color: #ffffff;
+}
+.scene .art img {
+  display: block;
+  width: 100%;
+  /* the picture ends inside the fully faded part, so its edge never shows */
+  height: 90%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.scene .art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(251, 248, 243, 0) 30%, var(--paper) 86%);
 }
 .topnav {
   position: relative;
@@ -87,7 +106,7 @@ a:hover {
   gap: 4px 24px;
 }
 .topnav .links a {
-  color: #ffffff;
+  color: var(--ink);
   font-weight: 600;
   text-decoration: none;
   padding: 8px 0;
@@ -102,14 +121,15 @@ a:hover {
   z-index: 2;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 28px 0 0;
+  /* the title starts where the art has faded */
+  padding: calc(clamp(220px, 26vw, 360px) - 150px) 0 0;
 }
 .kicker {
   margin: 0;
   font-family: var(--hand);
   font-size: 26px;
   font-weight: 700;
-  color: #ffe3c4;
+  color: var(--accent);
 }
 .intro h1 {
   margin: 0;
@@ -125,15 +145,7 @@ a:hover {
   font-size: 19px;
   line-height: 1.5;
   font-weight: 500;
-}
-.clouds {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -2px;
-  width: 100%;
-  height: 120px;
-  display: block;
+  color: var(--ink-2);
 }
 
 /* layout */

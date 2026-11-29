@@ -81,30 +81,6 @@ export const PAGES: readonly Page[] = [
 const href = (p: Page) => (p.slug ? `/docs/${p.slug}/` : "/docs/");
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** A row of clouds with warm, lit edges, sitting on the bottom of the sky header. */
-function cloudStrip(): string {
-  const bumps: Array<[number, number, number]> = [];
-  for (let i = 0; i <= 16; i++) {
-    const x = i * 92 - 20;
-    const r = 46 + ((i * 37) % 5) * 7;
-    bumps.push([x, 118 - (i % 3) * 8, r]);
-  }
-  const c = (dx: number, dy: number, k: number) =>
-    bumps
-      .map(
-        ([x, y, r]) =>
-          `<circle cx="${Math.round(x + dx * r)}" cy="${Math.round(y + dy * r)}" r="${Math.round(k * r)}"></circle>`,
-      )
-      .join("");
-  return (
-    '<svg class="clouds" aria-hidden="true" viewBox="0 0 1440 140" preserveAspectRatio="xMidYMax slice">' +
-    `<g fill="#E58BB7">${c(0.08, 0.14, 1)}</g>` +
-    `<g fill="#F9C79A">${c(-0.06, -0.08, 1)}</g>` +
-    `<g fill="#F2A7CB">${c(0.05, 0.06, 0.94)}</g>` +
-    "</svg>"
-  );
-}
-
 function sideMenu(current: Page): string {
   const groups = [...new Set(PAGES.map((p) => p.group))];
   return groups
@@ -138,7 +114,7 @@ export function renderPage(i: number, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(p.title)} · SAPI docs</title>
 <meta name="description" content="${esc(p.lede)}">
-<meta name="theme-color" content="#0F6FAE">
+<meta name="theme-color" content="#F2B98E">
 <link rel="canonical" href="${canonical}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/fonts.css">
@@ -146,7 +122,8 @@ export function renderPage(i: number, body: string): string {
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
-<header class="sky">
+<header class="scene">
+  <div class="art" aria-hidden="true"><img src="/art/landscape-1280.webp" srcset="/art/landscape-1280.webp 1280w, /art/landscape-2560.webp 2560w" sizes="100vw" alt="" width="2560" height="1440"></div>
   <nav class="topnav" aria-label="Site">
     <a class="brand" href="/">sapi</a>
     <span class="links"><a href="/">Home</a><a href="/docs/" aria-current="page">Docs</a><a href="/demo/">Demo</a><a href="https://github.com/csakash/sapi">GitHub</a></span>
@@ -156,7 +133,6 @@ export function renderPage(i: number, body: string): string {
     <h1>${esc(p.title)}</h1>
     <p class="lede">${esc(p.lede)}</p>
   </div>
-  ${cloudStrip()}
 </header>
 <div class="layout">
   <nav class="side" aria-label="Docs">
