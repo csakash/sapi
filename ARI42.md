@@ -153,6 +153,7 @@ neither this scanner nor gitleaks mistakes test inputs for leaks.
 
 | Date | Change | Requirements touched | Status after |
 |---|---|---|---|
+| 2026-11-29 | The dashboard's sign-in screen moved to the light theme (CSS only: the sky gradients are gone; same markup, messages, CSP and text-only rendering); the site demo's copy of those styles kept in step | INJ-3 (rendering unchanged, still tested by `test/unit/dashboard-ui.test.ts`) | unchanged: 16 of 34 met |
 | 2026-11-29 | PR #8 merged by the coding agent at the owner's request, the eighth recorded exception to "agents never merge" | SDLC-3 | unchanged: 16 of 34 met; SDLC-3 stays Partial |
 | 2026-11-29 | PR #7 merged by the coding agent at the owner's request, the seventh recorded exception to "agents never merge" | SDLC-3 | unchanged: 16 of 34 met; SDLC-3 stays Partial |
 | 2026-11-29 | PR #6 merged by the coding agent at the owner's request, the sixth recorded exception to "agents never merge" | SDLC-3 | unchanged: 16 of 34 met; SDLC-3 stays Partial |
