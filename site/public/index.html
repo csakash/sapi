@@ -5,7 +5,7 @@
 <title>SAPI: use your AI subscription in all your AI apps</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="SAPI (Subscription API) lets your own AI apps, scripts and tools use the Claude or ChatGPT plan you already pay for. Free, open source, and it runs on your computer.">
-<meta name="theme-color" content="#0F6FAE">
+<meta name="theme-color" content="#F2B98E">
 <link rel="canonical" href="https://sapi.motiontic.com/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
@@ -19,6 +19,66 @@ body{margin:0;background:#FBF8F3}
 a{color:#1D1A16}a:hover{color:#EE5A2F}
 summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
+
+/* hero */
+.hero{position:relative;background:#FBF8F3;--overlap:clamp(150px,17vw,250px)}
+.scene{position:relative;overflow:hidden;padding:0 24px var(--overlap);box-sizing:border-box}
+.scene-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 34%;display:block}
+.scene>nav{position:relative;z-index:2}
+.copy{position:relative;z-index:1;max-width:800px;margin:0 auto;padding-top:clamp(4px,2.5vh,36px);text-align:center;color:#1D1A16}
+.badge{display:inline-block;margin:0 0 16px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.82);border:1px solid rgba(29,26,22,.12);font-size:13.5px;font-weight:600;color:#3F3A34}
+.copy h1{margin:0;font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:clamp(32px,4.2vw,56px);line-height:1.07;letter-spacing:-.02em;text-wrap:balance}
+.sub{margin:16px auto 0;max-width:600px;text-wrap:balance;font-size:clamp(16px,1.45vw,18px);line-height:1.55;font-weight:500;color:#2B2621}
+.ctas{margin-top:26px;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 14px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:50px;padding:0 28px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;box-sizing:border-box}
+.btn.ink{background:#1D1A16;color:#FFFFFF}
+.btn.ink:hover{color:#FFFFFF;background:#3A332C}
+.btn.line{background:rgba(255,255,255,.9);border:1.5px solid #1D1A16;color:#1D1A16}
+.mock{position:relative;z-index:2;max-width:900px;margin:calc(36px - var(--overlap)) auto 0;padding:0 24px}
+.mock-note{margin:18px 0 0;text-align:center;color:#5E574F;font-size:15px;font-weight:600}
+/* the small dashboard window */
+.win{background:#FFFFFF;border-radius:16px;border:1px solid rgba(29,26,22,.12);box-shadow:0 30px 70px rgba(60,45,30,.22),0 3px 10px rgba(60,45,30,.08);overflow:hidden;color:#1D1A16;text-align:left}
+.win-bar{display:flex;align-items:center;gap:12px;height:36px;padding:0 14px;background:#EFEAE2;border-bottom:1px solid #E2DACE}
+.dots{display:flex;gap:7px}.dots i{width:11px;height:11px;border-radius:50%;background:#F26B5B}.dots i+i{background:#F5BE4F}.dots i+i+i{background:#5FC454}
+.url{flex:0 1 280px;margin:0 auto;height:23px;border-radius:999px;background:#FFFFFF;border:1px solid #E2DACE;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#4A443E}
+.win-bar .sp{width:47px}
+.win-body{display:flex;background:#F6F3EE}
+.win-side{flex:0 0 160px;background:#FAF8F4;border-right:1px solid #E8E1D6;padding:16px 10px;display:flex;flex-direction:column;gap:3px;box-sizing:border-box}
+.win-side .logo{margin:0 0 12px 8px;font-family:'Caveat',cursive;font-size:28px;font-weight:700;line-height:1}
+.win-side .item{display:flex;align-items:center;gap:8px;min-height:31px;padding:0 10px;border-radius:10px;font-size:12.5px;color:#4A443E}
+.win-side .item.on{background:#1D1A16;color:#FFFFFF}
+.win-side .status{margin-top:auto;padding:14px 6px 0;font-size:11px;color:#4A443E;display:flex;gap:6px;align-items:center}
+.status i{width:7px;height:7px;border-radius:50%;background:#0CA30C;flex:none}
+.win-main{flex:1 1 auto;min-width:0;padding:16px 18px 18px}
+.win-main .t{margin:0;font-family:'Iowan Old Style',Palatino,Georgia,serif;font-size:21px;font-weight:600;line-height:1.2}
+.win-main .s{margin:2px 0 12px;font-size:12px;color:#5E574F}
+.cards{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+.card{border-radius:16px;padding:12px 14px}
+.card.pink{background:#F8DCE8}.card.blue{background:#D6E9F2}
+.ch{display:flex;align-items:center;gap:7px}.ch b{font-family:'Iowan Old Style',Palatino,Georgia,serif;font-size:16px}
+.chip{font-size:10.5px;padding:1px 7px;border:1px solid rgba(29,26,22,.22);border-radius:999px;color:#4A443E}
+.meter{display:grid;grid-template-columns:84px minmax(0,1fr) 34px;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:#4A443E}
+.meter .bar{height:8px;border-radius:999px;background:#FFFFFF;overflow:hidden}
+.meter .bar span{display:block;height:100%;background:#2A78D6;border-radius:999px}
+.meter b{font-family:'Iowan Old Style',Palatino,Georgia,serif;font-size:14px;text-align:right;color:#1D1A16}
+.note{margin:10px 0 0;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.72);font-size:11.5px;line-height:1.4}
+.big{margin:8px 0 0;font-family:'Iowan Old Style',Palatino,Georgia,serif;font-size:26px;font-weight:600;line-height:1.1}
+.big small{font-family:'Red Hat Display',system-ui,sans-serif;font-size:12px;font-weight:500;color:#4A443E}
+.split{display:grid;grid-template-columns:48px minmax(0,1fr);gap:6px 8px;align-items:center;margin-top:10px;font-size:11.5px;color:#4A443E}
+.split i{display:block;height:8px;border-radius:0 4px 4px 0}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.tile{background:#FFFFFF;border:1px solid #E8E1D6;border-radius:13px;padding:8px 11px}
+.tile span{display:block;font-size:11px;font-weight:600;color:#4A443E}
+.tile b{display:block;margin-top:1px;font-family:'Iowan Old Style',Palatino,Georgia,serif;font-size:18px}
+.chart{margin-top:10px;background:#FFFFFF;border:1px solid #E8E1D6;border-radius:13px;padding:10px 12px}
+.chart p{margin:0 0 8px;font-size:12px;font-weight:700}.chart p span{font-weight:400;color:#6E665E}
+.bars{height:58px;display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid #D9D1C4}
+.bars i{flex:1;background:#2A78D6;border-radius:3px 3px 0 0}
+@media (max-width:700px){.win-side{display:none}.cards{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* the painting sits in a rounded frame; the dashboard overlaps its lower edge */
+.scene{margin:12px 12px 0;border-radius:28px}
+@media (max-width:700px){.scene{margin:8px 8px 0;border-radius:20px}}
 </style>
 
 </head>
@@ -27,177 +87,76 @@ summary::-webkit-details-marker{display:none}
 
 <div style="font-family: 'Red Hat Display', system-ui, sans-serif; color: #1D1A16; background: #FBF8F3; min-width: 0; overflow-x: hidden">
 
-<!-- ============ HERO: painted sky ============ -->
-<header style="position: relative; overflow: hidden; background: linear-gradient(180deg, #0F6FAE 0%, #1A7DBE 40%, #4CA8DE 68%, #A6D3EE 100%); padding: 0 24px 160px; box-sizing: border-box">
-
-  <svg aria-hidden="true" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMax slice" style="position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 560px; display: block">
-    <g fill="#F7C3DA" opacity="0.9">
-      <circle cx="180" cy="150" r="25"></circle><circle cx="215" cy="138" r="33"></circle><circle cx="252" cy="150" r="24"></circle>
-      <circle cx="1180" cy="120" r="30"></circle><circle cx="1222" cy="104" r="40"></circle><circle cx="1266" cy="118" r="30"></circle>
-    </g>
-    <g fill="#E58BB7">
-      <circle cx="110" cy="430" r="95"></circle><circle cx="230" cy="395" r="115"></circle><circle cx="360" cy="420" r="100"></circle><circle cx="470" cy="455" r="80"></circle><circle cx="30" cy="470" r="80"></circle>
-      <circle cx="560" cy="468" r="66"></circle><circle cx="620" cy="470" r="60"></circle><circle cx="700" cy="445" r="75"></circle><circle cx="785" cy="470" r="60"></circle>
-      <circle cx="930" cy="360" r="110"></circle><circle cx="1060" cy="300" r="140"></circle><circle cx="1200" cy="330" r="135"></circle><circle cx="1330" cy="370" r="120"></circle><circle cx="1440" cy="410" r="110"></circle><circle cx="840" cy="430" r="90"></circle>
-    </g>
-    <g fill="#F2A7CB">
-      <circle cx="105" cy="415" r="90"></circle><circle cx="225" cy="378" r="110"></circle><circle cx="355" cy="405" r="95"></circle><circle cx="465" cy="440" r="75"></circle><circle cx="25" cy="455" r="75"></circle>
-      <rect x="-20" y="440" width="620" height="140"></rect>
-      <circle cx="555" cy="455" r="62"></circle><circle cx="615" cy="458" r="56"></circle><circle cx="698" cy="432" r="70"></circle><circle cx="782" cy="458" r="56"></circle>
-      <rect x="520" y="460" width="320" height="120"></rect>
-      <circle cx="925" cy="345" r="105"></circle><circle cx="1055" cy="285" r="135"></circle><circle cx="1195" cy="315" r="130"></circle><circle cx="1325" cy="355" r="115"></circle><circle cx="1440" cy="395" r="105"></circle><circle cx="835" cy="415" r="85"></circle>
-      <rect x="800" y="380" width="660" height="200"></rect>
-    </g>
-    <g fill="#F9C79A">
-      <circle cx="190" cy="350" r="70"></circle><circle cx="300" cy="360" r="60"></circle><circle cx="90" cy="395" r="50"></circle><circle cx="400" cy="385" r="45"></circle>
-      <circle cx="680" cy="405" r="40"></circle><circle cx="740" cy="415" r="32"></circle>
-      <circle cx="1010" cy="240" r="80"></circle><circle cx="1140" cy="250" r="85"></circle><circle cx="1260" cy="290" r="70"></circle><circle cx="900" cy="320" r="55"></circle>
-    </g>
-    <path fill="#3E5E86" d="M0 560 L0 470 L70 440 L150 470 L230 500 L300 530 L360 560 Z"></path>
-    <path fill="#4B6E95" d="M1060 560 L1150 490 L1230 455 L1300 470 L1380 440 L1440 455 L1440 560 Z"></path>
-    <path fill="#22385A" d="M0 560 L0 500 C60 490 140 510 220 540 L260 560 Z"></path>
-    <path fill="#D9A441" d="M1180 560 C1250 520 1330 500 1440 505 L1440 560 Z"></path>
-    <path fill="#C48F33" d="M1240 560 C1300 535 1370 528 1440 530 L1440 560 Z"></path>
-    <g fill="#1E3A2C">
-      <polygon points="1240,438 1220.2,479.8 1259.8,479.8"></polygon><polygon points="1240,460 1211.4,509.5 1268.6,509.5"></polygon><polygon points="1240,487.5 1202.6,542.5 1277.4,542.5"></polygon>
-      <polygon points="1290,390 1263,447 1317,447"></polygon><polygon points="1290,420 1251,487.5 1329,487.5"></polygon><polygon points="1290,457.5 1239,532.5 1341,532.5"></polygon>
-      <polygon points="1345,346 1310.8,418.2 1379.2,418.2"></polygon><polygon points="1345,384 1295.6,469.5 1394.4,469.5"></polygon><polygon points="1345,431.5 1280.4,526.5 1409.6,526.5"></polygon>
-      <polygon points="1400,402 1376.6,451.4 1423.4,451.4"></polygon><polygon points="1400,428 1366.2,486.5 1433.8,486.5"></polygon><polygon points="1400,460.5 1355.8,525.5 1444.2,525.5"></polygon>
-      <polygon points="60,400 38.4,445.6 81.6,445.6"></polygon><polygon points="60,424 28.8,478 91.2,478"></polygon><polygon points="60,454 19.2,514 100.8,514"></polygon>
-      <polygon points="115,438 98.8,472.2 131.2,472.2"></polygon><polygon points="115,456 91.6,496.5 138.4,496.5"></polygon><polygon points="115,478.5 84.4,523.5 145.6,523.5"></polygon>
-    </g>
-  </svg>
-
-  <svg aria-hidden="true" viewBox="0 0 1440 300" preserveAspectRatio="xMidYMin slice" style="position: absolute; left: 0; right: 0; top: 70px; width: 100%; height: 300px; display: block"><g fill="#F7C3DA" opacity="0.85"><circle cx="110" cy="190" r="26"></circle><circle cx="146" cy="176" r="36"></circle><circle cx="184" cy="190" r="26"></circle><circle cx="1290" cy="120" r="30"></circle><circle cx="1330" cy="104" r="40"></circle><circle cx="1372" cy="120" r="30"></circle><circle cx="1210" cy="250" r="18"></circle><circle cx="1236" cy="240" r="24"></circle><circle cx="1262" cy="250" r="18"></circle></g><g fill="#F9D2AE" opacity="0.9"><circle cx="140" cy="166" r="16"></circle><circle cx="1322" cy="92" r="18"></circle></g></svg>
-
-  <nav aria-label="Main" style="position: relative; z-index: 2; max-width: 1180px; margin: 0 auto; padding: 28px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px">
-    <a href="#top" style="font-family: 'Caveat', cursive; font-size: 40px; font-weight: 700; color: #FFFFFF; text-decoration: none; line-height: 1">sapi</a>
-    <div style="display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 16px; font-weight: 500">
-      <a href="#idea" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">The idea</a>
-      <a href="#how" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">How it works</a>
-      <a href="#features" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">What you get</a>
-      <a href="#privacy" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">Privacy</a>
-      <a href="#faq" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">FAQ</a>
-      <a href="/docs/" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">Docs</a>
-      <a href="/demo/" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">Demo</a>
+<!-- ============ HERO: the painting, the headline over its open sky, the dashboard below ============ -->
+<header class="hero">
+  <div class="scene">
+    <img class="scene-art" src="/art/landscape-1280.webp" srcset="/art/landscape-1280.webp 1280w, /art/landscape-2560.webp 2560w" sizes="100vw" alt="" width="2560" height="1440" fetchpriority="high" aria-hidden="true">
+  <nav aria-label="Main" style="position: relative; z-index: 2; max-width: 1180px; margin: 0 auto; padding: 24px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px">
+    <a href="#top" style="font-family: 'Caveat', cursive; font-size: 40px; font-weight: 700; color: #1D1A16; text-decoration: none; line-height: 1">sapi</a>
+    <div style="display: flex; flex-wrap: wrap; gap: 4px 26px; font-size: 16px; font-weight: 600">
+      <a href="#idea" style="color: #1D1A16; text-decoration: none; padding: 10px 0">The idea</a>
+      <a href="#how" style="color: #1D1A16; text-decoration: none; padding: 10px 0">How it works</a>
+      <a href="#features" style="color: #1D1A16; text-decoration: none; padding: 10px 0">What you get</a>
+      <a href="#privacy" style="color: #1D1A16; text-decoration: none; padding: 10px 0">Privacy</a>
+      <a href="#faq" style="color: #1D1A16; text-decoration: none; padding: 10px 0">FAQ</a>
+      <a href="/docs/" style="color: #1D1A16; text-decoration: none; padding: 10px 0">Docs</a>
+      <a href="/demo/" style="color: #1D1A16; text-decoration: none; padding: 10px 0">Demo</a>
     </div>
-    <a href="https://github.com/csakash/sapi" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 22px; border: 1.5px solid #FFFFFF; border-radius: 999px; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 16px; box-sizing: border-box">
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4 1.5-4-2-6-2.5m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"></path></svg>
+    <a href="https://github.com/csakash/sapi" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: #1D1A16; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 15px; box-sizing: border-box">
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4 1.5-4-2-6-2.5m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"></path></svg>
       GitHub
     </a>
   </nav>
-
-  <div id="top" style="position: relative; z-index: 2; max-width: 880px; margin: 0 auto; padding: 56px 0 0; text-align: center; color: #FFFFFF">
-    <p style="display: inline-block; margin: 0 0 28px; padding: 8px 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.4); font-size: 14px; font-weight: 600; letter-spacing: 0.02em">Free and open source · Early preview for macOS</p>
-    <h1 style="margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(38px, 5.6vw, 70px); line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance">Use your AI Subscription inference in all your AI apps</h1>
-    <p style="margin: 24px auto 0; max-width: 640px; font-size: clamp(18px, 2vw, 21px); line-height: 1.5; font-weight: 500">You already pay for Claude or ChatGPT. SAPI lets your other AI apps, scripts and tools use that same plan, instead of a separate pay-per-use API key.</p>
-    <div style="margin-top: 36px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px 28px">
-      <a href="/docs/" style="display: inline-flex; align-items: center; min-height: 56px; padding: 0 34px; border-radius: 999px; background: #FFFFFF; color: #1D1A16; text-decoration: none; font-weight: 700; font-size: 18px; box-shadow: 0 10px 30px rgba(10, 40, 80, 0.25); box-sizing: border-box">Get started</a>
-      <a href="/demo/" style="display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 26px; border-radius: 999px; background: rgba(9, 52, 94, 0.42); border: 1.5px solid rgba(255, 255, 255, 0.7); color: #FFFFFF; font-weight: 700; font-size: 17px; text-decoration: none; box-sizing: border-box">Try the demo dashboard
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
-      </a>
-    </div>
-  </div>
-
-  <!-- The whole dashboard window, fully visible on the sky -->
-  <div aria-hidden="true" style="position: relative; height: clamp(230px, 30vw, 360px); margin: 0 -24px">
-    <svg aria-hidden="true" viewBox="0 0 1440 820" preserveAspectRatio="xMidYMax slice" style="position: absolute; left: 0; right: 0; bottom: -300px; width: 100%; height: 820px; display: block"><defs><linearGradient id="cloud-fade" x1="0" y1="0" x2="0" y2="820" gradientUnits="userSpaceOnUse"><stop offset="0.66" stop-color="#FFFFFF"></stop><stop offset="0.98" stop-color="#000000"></stop></linearGradient><mask id="cloud-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1440" height="820"><rect x="0" y="0" width="1440" height="820" fill="url(#cloud-fade)"></rect></mask></defs><g mask="url(#cloud-mask)"><path fill="#5B7BA6" d="M0 520 L0 230 L60 190 L120 150 L170 185 L230 165 L300 230 L360 300 L360 520 Z"></path><path fill="#5B7BA6" d="M1440 520 L1440 210 L1390 175 L1330 140 L1275 180 L1215 160 L1150 230 L1080 300 L1080 520 Z"></path><path fill="#E9F2F9" opacity="0.85" d="M120 150 L104 172 L118 168 L132 178 L140 166 Z M1330 140 L1312 164 L1328 160 L1342 170 L1350 158 Z"></path><g fill="#E58BB7"><circle cx="178" cy="263" r="95"></circle><circle cx="278" cy="245" r="105"></circle><circle cx="129" cy="336" r="115"></circle><circle cx="339" cy="315" r="110"></circle><circle cx="220" cy="378" r="130"></circle><circle cx="1278" cy="263" r="95"></circle><circle cx="1178" cy="245" r="105"></circle><circle cx="1329" cy="336" r="115"></circle><circle cx="1119" cy="315" r="110"></circle><circle cx="1240" cy="378" r="130"></circle><circle cx="66" cy="424" r="135"></circle><circle cx="237" cy="445" r="145"></circle><circle cx="426" cy="404" r="135"></circle><circle cx="607" cy="435" r="145"></circle><circle cx="787" cy="400" r="145"></circle><circle cx="967" cy="435" r="145"></circle><circle cx="1146" cy="404" r="135"></circle><circle cx="1317" cy="445" r="145"></circle><circle cx="1435" cy="422" r="125"></circle></g><g fill="#F9C79A"><circle cx="164" cy="242" r="95"></circle><circle cx="264" cy="222" r="105"></circle><circle cx="113" cy="311" r="115"></circle><circle cx="323" cy="291" r="110"></circle><circle cx="202" cy="350" r="130"></circle><circle cx="1264" cy="242" r="95"></circle><circle cx="1164" cy="222" r="105"></circle><circle cx="1313" cy="311" r="115"></circle><circle cx="1103" cy="291" r="110"></circle><circle cx="1222" cy="350" r="130"></circle><circle cx="47" cy="394" r="135"></circle><circle cx="216" cy="413" r="145"></circle><circle cx="407" cy="374" r="135"></circle><circle cx="586" cy="403" r="145"></circle><circle cx="766" cy="368" r="145"></circle><circle cx="946" cy="403" r="145"></circle><circle cx="1127" cy="374" r="135"></circle><circle cx="1296" cy="413" r="145"></circle><circle cx="1418" cy="395" r="125"></circle></g><g fill="#F2A7CB"><circle cx="175" cy="256" r="89"></circle><circle cx="275" cy="236" r="99"></circle><circle cx="126" cy="327" r="108"></circle><circle cx="336" cy="307" r="103"></circle><circle cx="216" cy="368" r="122"></circle><circle cx="1275" cy="256" r="89"></circle><circle cx="1175" cy="236" r="99"></circle><circle cx="1326" cy="327" r="108"></circle><circle cx="1116" cy="307" r="103"></circle><circle cx="1236" cy="368" r="122"></circle><circle cx="62" cy="413" r="127"></circle><circle cx="232" cy="434" r="136"></circle><circle cx="422" cy="393" r="127"></circle><circle cx="602" cy="424" r="136"></circle><circle cx="782" cy="389" r="136"></circle><circle cx="962" cy="424" r="136"></circle><circle cx="1142" cy="393" r="127"></circle><circle cx="1312" cy="434" r="136"></circle><circle cx="1431" cy="412" r="118"></circle><rect x="0" y="440" width="1440" height="380"></rect></g></g></svg>
-  </div>
-
-  <div style="position: relative; z-index: 3; max-width: 1180px; margin: -150px auto 0">
-  <div style="position: relative; z-index: 1; background: #FFFFFF; border-radius: 18px; border: 1px solid rgba(29, 26, 22, 0.12); box-shadow: 0 50px 100px rgba(10, 40, 80, 0.32); overflow: hidden; color: #1D1A16; text-align: left">
-    <div style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 16px; background: #EFEAE2; border-bottom: 1px solid #E2DACE">
-      <span style="display: flex; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #F26B5B; display: inline-block"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #F5BE4F; display: inline-block"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #5FC454; display: inline-block"></span></span>
-      <span style="flex: 1 1 auto; max-width: 420px; margin: 0 auto; height: 28px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2DACE; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: #4A443E">
-        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4A443E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>127.0.0.1:8787</span>
-      <span style="width: 52px"></span>
-    </div>
-    <div style="display: flex; flex-wrap: wrap; background: #F6F3EE">
-      <div style="flex: 1 1 200px; max-width: 100%; background: #FAF8F4; border-right: 1px solid #E8E1D6; padding: 24px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
-        <span style="margin: 0 0 18px 10px; font-family: 'Caveat', cursive; font-size: 34px; font-weight: 700; line-height: 1">sapi</span>
-        <span style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 13px; background: #1D1A16; color: #FFFFFF; font-size: 14px; font-weight: 600">
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Overview</span>
-        <span style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 13px; color: #4A443E; font-size: 14px">
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#4A443E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>Requests</span>
-        <span style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 13px; color: #4A443E; font-size: 14px">
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#4A443E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l9-9M17 6l3 3M15 8l2 2"></path></svg>Clients</span>
-        <span style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 13px; color: #4A443E; font-size: 14px">
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#4A443E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg>Providers &amp; security</span>
-        <span style="margin-top: auto; padding: 0 10px; display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #4A443E"><span style="margin-top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #0CA30C; display: inline-block; flex: none"></span>Listening on 127.0.0.1:8787 · up 3 days</span>
-        <span style="margin: 8px 0 0 10px; align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: #FFF4E5; border: 1px solid #F3CC7E; font-size: 12px; font-weight: 600">2 alerts</span>
-        <span style="margin: 8px 0 0 10px; font-size: 13px; font-weight: 600; color: #1F6FA8">Sign out</span>
-      </div>
-      <div style="flex: 999 1 560px; min-width: 0; padding: 26px 28px; box-sizing: border-box">
-        <p style="margin: 0; font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; font-size: 30px; font-weight: 600; line-height: 1.15">Overview</p>
-        <p style="margin: 4px 0 18px; font-size: 14px; color: #4A443E">How your subscriptions and apps are doing.</p>
-        <p style="margin: 0 0 10px; font-size: 12.5px; color: #6E665E"><strong style="color: #1D1A16; font-size: 15px">Subscription limits</strong>   account-wide, so the filters below don't change them</p>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px">
-          <div style="background: #F8DCE8; border-radius: 20px; padding: 16px 18px">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 19px; font-weight: 600">Claude</span><span style="font-size: 11px; padding: 1px 8px; border: 1px solid #D3C9BA; border-radius: 999px; color: #4A443E">Max</span><span style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.72); font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#0CA30C"></circle><path d="M4.8 8.3l2.1 2.1 4.3-4.4" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>Signed in</span></div>
-            <div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 46px; align-items: center; gap: 2px 10px; margin-top: 12px">
-              <span style="font-size: 12.5px; color: #4A443E">5-hour window</span>
-              <span style="height: 9px; border-radius: 999px; background: #FFFFFF; display: block; overflow: hidden"><span style="display: block; width: 62%; height: 100%; background: #2A78D6; border-radius: 999px"></span></span>
-              <span style="font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 17px; font-weight: 600; text-align: right">62%</span>
-              <span style="grid-column: 2 / 4; font-size: 11.5px; color: #5E574F">resets in 1 h 48 min · reported</span>
-            </div>
-            <div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 46px; align-items: center; gap: 2px 10px; margin-top: 10px">
-              <span style="font-size: 12.5px; color: #4A443E">Weekly</span>
-              <span style="height: 9px; border-radius: 999px; background: #FFFFFF; display: block; overflow: hidden"><span style="display: block; width: 41%; height: 100%; background: #2A78D6; border-radius: 999px"></span></span>
-              <span style="font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 17px; font-weight: 600; text-align: right">41%</span>
-              <span style="grid-column: 2 / 4; font-size: 11.5px; color: #5E574F">resets Monday 09:00 · reported</span>
-            </div>
-            <p style="margin: 12px 0 8px; padding: 9px 11px; border-radius: 13px; background: rgba(255, 255, 255, 0.72); font-size: 12.5px; line-height: 1.45">At this pace you'll be at about 81% when the window resets.</p>
-            <svg role="img" aria-label="Claude 5-hour window use over time, rising to 62% now and projected to about 81% at the reset" viewBox="0 0 300 60" style="display: block; width: 100%; height: 60px"><path d="M0 56 L40 52 L80 47 L120 40 L160 33 L200 24" fill="none" stroke="#1D1A16" stroke-width="2" stroke-linecap="round"></path><path d="M200 24 L300 12" fill="none" stroke="#1D1A16" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"></path><circle cx="200" cy="24" r="3.5" fill="#1D1A16"></circle></svg>
-            <p style="margin: 10px 0 6px; font-size: 12px; font-weight: 700; color: #4A443E">This 5-hour window, by client</p>
-            <div style="display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px 10px; align-items: center; font-size: 12px; color: #4A443E">
-              <span>notes-app</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 70%; height: 9px; border-radius: 0 4px 4px 0; background: #2A78D6; display: inline-block"></span>46%</span>
-              <span>agent</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 47%; height: 9px; border-radius: 0 4px 4px 0; background: #EB6834; display: inline-block"></span>31%</span>
-              <span>scripts</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 35%; height: 9px; border-radius: 0 4px 4px 0; background: #1BAF7A; display: inline-block"></span>23%</span>
-            </div>
-          </div>
-          <div style="background: #D6E9F2; border-radius: 20px; padding: 16px 18px">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 19px; font-weight: 600">ChatGPT</span><span style="font-size: 11px; padding: 1px 8px; border: 1px solid #C5D6DE; border-radius: 999px; color: #4A443E">Plus</span><span style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.72); font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#0CA30C"></circle><path d="M4.8 8.3l2.1 2.1 4.3-4.4" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>Signed in</span></div>
-            <p style="margin: 12px 0 0; padding: 9px 11px; border-radius: 13px; background: rgba(255, 255, 255, 0.72); font-size: 12.5px; line-height: 1.45">ChatGPT doesn't share how much of your plan is left. If it hits a limit, you'll see it here, and sapi pauses ChatGPT for a while.</p>
-            <p style="margin: 14px 0 6px; font-size: 12px; font-weight: 700; color: #4A443E">Today, by client</p>
-            <div style="display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px 10px; align-items: center; font-size: 12px; color: #4A443E">
-              <span>scripts</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 62%; height: 9px; border-radius: 0 4px 4px 0; background: #1BAF7A; display: inline-block"></span>58 requests</span>
-              <span>agent</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 30%; height: 9px; border-radius: 0 4px 4px 0; background: #EB6834; display: inline-block"></span>27 requests</span>
-            </div>
-          </div>
-        </div>
-        <div style="margin: 18px 0 14px; padding: 8px 10px; background: #FFFFFF; border: 1px solid #E8E1D6; border-radius: 999px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12.5px">
-          <span style="color: #6E665E">Range</span>
-          <span style="display: inline-flex; padding: 3px; border-radius: 999px; background: #F1ECE4"><span style="padding: 4px 11px; border-radius: 999px; color: #4A443E">1h</span><span style="padding: 4px 11px; border-radius: 999px; background: #FFFFFF; font-weight: 600; box-shadow: 0 1px 3px rgba(29, 26, 22, 0.14)">24h</span><span style="padding: 4px 11px; border-radius: 999px; color: #4A443E">7d</span><span style="padding: 4px 11px; border-radius: 999px; color: #4A443E">30d</span></span>
-          <span style="color: #6E665E">Client</span><span style="padding: 5px 12px; border: 1px solid #D3C9BA; border-radius: 999px">All clients</span>
-          <span style="display: inline-flex; padding: 3px; border-radius: 999px; background: #F1ECE4"><span style="padding: 4px 11px; border-radius: 999px; background: #FFFFFF; font-weight: 600; box-shadow: 0 1px 3px rgba(29, 26, 22, 0.14)">All</span><span style="padding: 4px 11px; border-radius: 999px; color: #4A443E">Claude</span><span style="padding: 4px 11px; border-radius: 999px; color: #4A443E">ChatGPT</span></span>
-          <span style="display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border: 1px solid #D3C9BA; border-radius: 999px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #0CA30C; display: inline-block"></span>Live</span>
-        </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px">
-          <div style="background: #FFFFFF; border: 1px solid #E8E1D6; border-radius: 18px; padding: 13px 15px"><span style="font-size: 12px; font-weight: 600; color: #4A443E">Requests</span><span style="display: block; margin-top: 4px; font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 24px; font-weight: 600">265</span><span style="font-size: 11.5px; color: #5E574F"><strong style="color: #006300">12%</strong> vs previous 24 h</span></div>
-          <div style="background: #FFFFFF; border: 1px solid #E8E1D6; border-radius: 18px; padding: 13px 15px"><span style="font-size: 12px; font-weight: 600; color: #4A443E">Success rate</span><span style="display: block; margin-top: 4px; font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 24px; font-weight: 600">98.9%</span><span style="font-size: 11.5px; color: #5E574F">3 errors</span></div>
-          <div style="background: #FFFFFF; border: 1px solid #E8E1D6; border-radius: 18px; padding: 13px 15px"><span style="font-size: 12px; font-weight: 600; color: #4A443E">Tokens in / out</span><span style="display: block; margin-top: 4px; font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 24px; font-weight: 600">982K<span style="font-family: system-ui, sans-serif; font-size: 13px; font-weight: 500; color: #4A443E"> / 153K</span></span><span style="font-size: 11.5px; color: #5E574F">41% from cache</span></div>
-          <div style="background: #FFFFFF; border: 1px solid #E8E1D6; border-radius: 18px; padding: 13px 15px"><span style="font-size: 12px; font-weight: 600; color: #4A443E">API-equivalent value</span><span style="display: block; margin-top: 4px; font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 24px; font-weight: 600">$41.20</span><span style="font-size: 11.5px; color: #5E574F">at pay-as-you-go prices</span></div>
-          <div style="background: #FFFFFF; border: 1px solid #E8E1D6; border-radius: 18px; padding: 13px 15px"><span style="font-size: 12px; font-weight: 600; color: #4A443E">Time to first token</span><span style="display: block; margin-top: 4px; font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 24px; font-weight: 600">1.6 s</span><span style="font-size: 11.5px; color: #5E574F">middle value (p50)</span></div>
-          <div style="background: #FFFFFF; border: 1px solid #E8E1D6; border-radius: 18px; padding: 13px 15px"><span style="font-size: 12px; font-weight: 600; color: #4A443E">CLI overhead</span><span style="display: block; margin-top: 4px; font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 24px; font-weight: 600">310 ms</span><span style="font-size: 11.5px; color: #5E574F">avg per Claude call</span></div>
-        </div>
-        <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px">
-          <div style="background: #FFFFFF; border: 1px solid #E8E1D6; border-radius: 20px; padding: 16px 18px">
-            <p style="margin: 0 0 12px; font-size: 14.5px; font-weight: 700">Requests by client <span style="font-size: 12px; font-weight: 400; color: #6E665E">last 24 hours · per hour</span></p>
-            <div role="img" aria-label="Requests per hour by client over the last 24 hours, busiest in the afternoon" style="height: 110px; display: flex; align-items: flex-end; gap: 4px; border-bottom: 1px solid #D9D1C4">
-              <span style="flex: 1; height: 10%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 6%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 14%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 26%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 44%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 58%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 72%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 64%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 88%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 100%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 80%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 66%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 52%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 40%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 30%; background: #2A78D6; border-radius: 4px 4px 0 0"></span><span style="flex: 1; height: 18%; background: #2A78D6; border-radius: 4px 4px 0 0"></span>
-            </div>
-          </div>
-          <div style="background: #FFFFFF; border: 1px solid #E8E1D6; border-radius: 20px; padding: 16px 18px">
-            <p style="margin: 0 0 10px; font-size: 14.5px; font-weight: 700">Errors by kind <span style="font-size: 12px; font-weight: 400; color: #6E665E">last 24 hours</span></p>
-            <p style="margin: 0; padding: 8px 0; border-bottom: 1px solid #EEE8DF; display: flex; justify-content: space-between; font-size: 12.5px"><span style="font-family: ui-monospace, Menlo, monospace">client_budget_exceeded</span><strong>2</strong></p>
-            <p style="margin: 0; padding: 8px 0; display: flex; justify-content: space-between; font-size: 12.5px"><span style="font-family: ui-monospace, Menlo, monospace">upstream_error</span><strong>1</strong></p>
-          </div>
-        </div>
+    <div id="top" class="copy">
+      <p class="badge">Free and open source · Early preview for macOS</p>
+      <h1>Use your AI Subscription inference in all your AI apps</h1>
+      <p class="sub">You already pay for Claude or ChatGPT. SAPI lets your other AI apps, scripts and tools use that same plan, instead of a separate pay-per-use API key.</p>
+      <div class="ctas">
+        <a class="btn ink" href="/docs/">Get started</a>
+        <a class="btn line" href="/demo/">Try the demo dashboard <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#1D1A16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
       </div>
     </div>
   </div>
+  <div class="mock">
+    <div class="win" role="img" aria-label="A preview of the SAPI dashboard: Claude's 5-hour window at 62% and weekly use at 41%, ChatGPT at 85 requests today, and 265 requests in the last 24 hours">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#4A443E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>127.0.0.1:8787</span><span class="sp"></span></div>
+      <div class="win-body">
+        <div class="win-side">
+          <span class="logo">sapi</span>
+          <span class="item on"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Overview</span>
+          <span class="item"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>Requests</span>
+          <span class="item"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l9-9M17 6l3 3M15 8l2 2"></path></svg>Clients</span>
+          <span class="item"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg>Providers</span>
+          <span class="status"><i></i>Running · up 3 days</span>
+        </div>
+        <div class="win-main">
+          <p class="t">Overview</p>
+          <p class="s">How your subscriptions and apps are doing.</p>
+          <div class="cards">
+            <div class="card pink">
+              <div class="ch"><b>Claude</b><span class="chip">Max</span></div>
+              <div class="meter"><span>5-hour window</span><span class="bar"><span style="width: 62%"></span></span><b>62%</b></div>
+              <div class="meter"><span>Weekly</span><span class="bar"><span style="width: 41%"></span></span><b>41%</b></div>
+              <p class="note">At this pace you'll be at about 81% when the window resets.</p>
+            </div>
+            <div class="card blue">
+              <div class="ch"><b>ChatGPT</b><span class="chip">Plus</span></div>
+              <p class="big">85 <small>requests today</small></p>
+              <div class="split"><span>scripts</span><i style="width: 68%; background: #1BAF7A"></i><span>agent</span><i style="width: 32%; background: #EB6834"></i></div>
+            </div>
+          </div>
+          <div class="tiles">
+            <div class="tile"><span>Requests</span><b>265</b></div>
+            <div class="tile"><span>Success rate</span><b>98.9%</b></div>
+            <div class="tile"><span>Tokens in</span><b>982K</b></div>
+            <div class="tile"><span>API-equivalent</span><b>$41.20</b></div>
+          </div>
+          <div class="chart"><p>Requests by client <span>last 24 hours</span></p><div class="bars"><i style="height: 10%"></i><i style="height: 6%"></i><i style="height: 5%"></i><i style="height: 4%"></i><i style="height: 6%"></i><i style="height: 12%"></i><i style="height: 22%"></i><i style="height: 34%"></i><i style="height: 48%"></i><i style="height: 56%"></i><i style="height: 62%"></i><i style="height: 58%"></i><i style="height: 66%"></i><i style="height: 74%"></i><i style="height: 80%"></i><i style="height: 92%"></i><i style="height: 86%"></i><i style="height: 70%"></i><i style="height: 60%"></i><i style="height: 52%"></i><i style="height: 44%"></i><i style="height: 30%"></i><i style="height: 22%"></i><i style="height: 14%"></i></div></div>
+        </div>
+      </div>
+    </div>
+    <p class="mock-note">The dashboard runs on your computer. <a href="/demo/">Click around a demo with sample data</a>.</p>
   </div>
-  <p style="position: relative; z-index: 2; margin: 22px auto 0; text-align: center; color: #FFFFFF; font-size: 15px; font-weight: 600; text-shadow: 0 1px 8px rgba(10, 40, 80, 0.35)">The dashboard runs on your computer. <a href="/demo/" style="color: #FFFFFF">Click around a demo with sample data</a>.</p>
 </header>
 
 <!-- ============ The idea ============ -->
@@ -386,15 +345,11 @@ summary::-webkit-details-marker{display:none}
 
 <!-- ============ Closing call to action ============ -->
 <section style="position: relative; padding: 0 24px 64px">
-  <div style="position: relative; overflow: hidden; max-width: 1180px; margin: 0 auto; border-radius: 32px; background: linear-gradient(180deg, #0F6FAE 0%, #2C93D2 55%, #8CC8EA 100%); padding: clamp(48px, 7vw, 96px) 24px clamp(120px, 14vw, 180px); text-align: center; color: #FFFFFF; box-sizing: border-box">
-    <svg aria-hidden="true" viewBox="0 0 1180 200" preserveAspectRatio="xMidYMax slice" style="position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 200px; display: block">
-      <g fill="#F2A7CB"><circle cx="90" cy="170" r="70"></circle><circle cx="200" cy="150" r="80"></circle><circle cx="310" cy="175" r="60"></circle><circle cx="900" cy="160" r="75"></circle><circle cx="1010" cy="135" r="90"></circle><circle cx="1130" cy="160" r="70"></circle><rect x="0" y="170" width="1180" height="40"></rect></g>
-      <g fill="#F9C79A"><circle cx="170" cy="115" r="40"></circle><circle cx="990" cy="95" r="45"></circle><circle cx="1080" cy="110" r="35"></circle></g>
-      <path fill="#3E5E86" d="M380 200 L520 150 L600 170 L700 140 L820 200 Z"></path>
-    </svg>
+  <div style="position: relative; overflow: hidden; max-width: 1180px; margin: 0 auto; border-radius: 32px; background: #F5C59C; padding: clamp(48px, 7vw, 88px) 24px clamp(200px, 22vw, 300px); text-align: center; color: #1D1A16; box-sizing: border-box">
+    <img src="/art/landscape-1280.webp" srcset="/art/landscape-1280.webp 1280w, /art/landscape-2560.webp 2560w" sizes="100vw" alt="" width="2560" height="1440" loading="lazy" decoding="async" aria-hidden="true" style="position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%">
     <h2 style="position: relative; margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(34px, 5vw, 60px); line-height: 1.05; letter-spacing: -0.02em">Your plan. All your AI apps.</h2>
-    <p style="position: relative; margin: 18px auto 0; max-width: 560px; font-size: 19px; line-height: 1.5; font-weight: 500">Set it up once, then use the subscription you already pay for, everywhere you build.</p>
-    <a href="https://github.com/csakash/sapi" style="position: relative; margin-top: 32px; display: inline-flex; align-items: center; min-height: 56px; padding: 0 34px; border-radius: 999px; background: #FFFFFF; color: #1D1A16; text-decoration: none; font-weight: 700; font-size: 18px; box-sizing: border-box">Get started on GitHub</a>
+    <p style="position: relative; margin: 18px auto 0; max-width: 560px; font-size: 19px; line-height: 1.5; font-weight: 500; color: #3F3A34">Set it up once, then use the subscription you already pay for, everywhere you build.</p>
+    <a href="/docs/" style="position: relative; margin-top: 30px; display: inline-flex; align-items: center; min-height: 54px; padding: 0 32px; border-radius: 999px; background: #1D1A16; color: #FFFFFF; text-decoration: none; font-weight: 700; font-size: 17px; box-sizing: border-box">Get started</a>
   </div>
 </section>
 
