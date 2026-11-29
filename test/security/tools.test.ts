@@ -739,3 +739,97 @@ describe("the canonical request a provider receives", () => {
     }
   });
 });
+
+describe("one app's slow schemas can't hold up another app (AUTH-4, review fix)", () => {
+  const branch = { type: "string", pattern: "^(x+)+y$", minLength: 40 };
+  const evil = {
+    type: "object",
+    properties: { v: { anyOf: Array.from({ length: 10 }, () => branch) } },
+    required: ["v"],
+  };
+  const json = (schema: unknown) => ({ type: "json_schema", json_schema: { name: "s", schema } });
+
+  test("with one worker busy on app A's slow answers, app B's answer waits at most one budget", async () => {
+    const gw = await startTestGateway({ start: { outputCheck: { timeoutMs: 800, workers: 1 } } });
+    try {
+      const a = gw.addClient("slow-app");
+      const b = gw.addClient("other-app");
+      const slow = [1, 2, 3].map(() =>
+        gw.post(
+          "/v1/chat/completions",
+          { model: "tools", messages: [{ role: "user", content: "hi" }], response_format: json(evil) },
+          bearer(a),
+        ),
+      );
+      await Bun.sleep(200);
+      const t = performance.now();
+      const r = await gw.post(
+        "/v1/chat/completions",
+        { model: "tools", messages: [{ role: "user", content: "hi" }], response_format: json(WEATHER) },
+        bearer(b),
+      );
+      expect(r.status).toBe(200);
+      // Queued behind A's three answers in arrival order, B would wait about 2.4 s.
+      expect(performance.now() - t).toBeLessThan(1400);
+      for (const s of await Promise.all(slow)) expect(s.status).toBe(502);
+    } finally {
+      await gw.cleanup();
+    }
+  }, 15_000);
+
+  test("a client that hangs up while its check is queued: the check never runs", async () => {
+    const gw = await startTestGateway({ start: { outputCheck: { timeoutMs: 800, workers: 1 } } });
+    try {
+      const a = gw.addClient("slow-app");
+      const b = gw.addClient("gone-app");
+      const slow = gw.post(
+        "/v1/chat/completions",
+        { model: "tools", messages: [{ role: "user", content: "hi" }], response_format: json(evil) },
+        bearer(a),
+      );
+      await Bun.sleep(200);
+      const ac = new AbortController();
+      const gone = gw
+        .post(
+          "/v1/chat/completions",
+          { model: "tools", messages: [{ role: "user", content: "hi" }], response_format: json(WEATHER) },
+          bearer(b),
+          ac.signal,
+        )
+        .catch(() => null);
+      await Bun.sleep(200);
+      ac.abort();
+      await gone;
+      expect((await slow).status).toBe(502);
+      await Bun.sleep(100);
+      expect(gw.gateway.checker.stats).toMatchObject({ started: 1, cancelled: 1 });
+    } finally {
+      await gw.cleanup();
+    }
+  }, 15_000);
+
+  test("a caller tool named StructuredOutput is refused before the Claude child starts", async () => {
+    const { gw, key } = await claudeGateway("structured-call");
+    try {
+      const r = await gw.post(
+        "/v1/messages",
+        {
+          model: "haiku",
+          max_tokens: 8,
+          messages: [{ role: "user", content: "hi" }],
+          tools: [{ name: "StructuredOutput", input_schema: WEATHER }],
+        },
+        bearer(key),
+      );
+      expect(r.status).toBe(400);
+      expect((await jsonOf(r)).error.message).toContain('"StructuredOutput" is reserved');
+      const row = gw.db.query("SELECT provider, status FROM requests ORDER BY seq DESC LIMIT 1").get() as Record<
+        string,
+        unknown
+      >;
+      expect(row).toEqual({ provider: null, status: "rejected" });
+    } finally {
+      await gw.cleanup();
+    }
+  });
+});

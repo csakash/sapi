@@ -52,7 +52,10 @@ customers.
   `tool_use` and `tool_result` blocks. Streamed and not, in each API's own event shapes. sapi never
   runs a tool: calls go back to the app. Every tool call and JSON answer is checked against the
   app's schema first (an in-tree JSON Schema checker, run in a worker thread with a time limit);
-  one that doesn't fit is refused with the new 502 `invalid_output`. ChatGPT uses OpenAI's own
+  one that doesn't fit is refused with the new `invalid_output` (HTTP 502, or an error event once a
+  stream has started). Checks run as one batch per answer, shared fairly between apps, and are
+  dropped when the request is aborted; an answer may hold at most 128 calls, and the tool name
+  `StructuredOutput` is reserved (the `claude` CLI's own). ChatGPT uses OpenAI's own
   function calling; Claude imitates it through the CLI's `--json-schema` with fixed envelopes. The
   request log records tool use as counts and checked tool names only, and a thirteenth alert,
   "Invalid model output", fires on refused answers. Contract tests with openai-node and -python,

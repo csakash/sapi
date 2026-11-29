@@ -37,6 +37,8 @@ export type GatewayOptions = {
   adapters: Map<ProviderId, ProviderAdapter>;
   /** Poll interval for kill switches set from another process (ms). */
   switchPollMs?: number;
+  /** Tests: the output check's time budget per answer and its worker count. */
+  outputCheck?: { timeoutMs?: number; workers?: number };
 };
 
 const PING_EVERY_MS = 15_000;
@@ -51,10 +53,11 @@ export class Gateway {
   private readonly requestListeners = new Set<(seq: number) => void>();
   private readonly switchListeners = new Set<(s: SwitchTarget[]) => void>();
   /** Checks tool calls and JSON answers off the gateway's thread (OUT-1). */
-  readonly checker = new OutputChecker();
+  readonly checker: OutputChecker;
 
   constructor(private readonly o: GatewayOptions) {
     const { cfg } = o;
+    this.checker = new OutputChecker(o.outputCheck?.timeoutMs, o.outputCheck?.workers);
     for (const [id] of o.adapters) {
       const cap =
         id === "claude-sub" ? cfg.claude.max_concurrency : id === "chatgpt-sub" ? cfg.chatgpt.max_concurrency : 8;
@@ -374,9 +377,10 @@ export class Gateway {
         limits.firstToken * 1000,
       );
       // Every adapter's output goes through the output check before any door sees it (OUT-1).
-      iterator = guardOutput(canonical, adapter.send(canonical, ac.signal), this.checker, guardLog)[
-        Symbol.asyncIterator
-      ]();
+      iterator = guardOutput(canonical, adapter.send(canonical, ac.signal), this.checker, {
+        log: guardLog,
+        signal: ac.signal,
+      })[Symbol.asyncIterator]();
       // Hold the response until the first output (or the end), so early failures such as "not
       // signed in" come back as proper HTTP errors instead of a broken stream.
       while (true) {

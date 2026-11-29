@@ -10,7 +10,7 @@ Date: 2026-11-29. Branch: `claude/optimistic-kapitsa-512e82`. Design: `docs/phas
 | Canonical shape: tool specs, tool choice, output format, tool calls and results, `tool_call` and `progress` events, the `invalid_output` error (502) | `src/canonical.ts`, `src/doors/types.ts` | `test/unit/tools.test.ts` |
 | Doors: tools, tool choice (`allowed_tools` too), parallel calls, JSON output and tool history in each API's own shapes; tool-call answers and streams; provider-run tools, custom tools and legacy `functions` refused | `src/doors/chat.ts`, `responses.ts`, `messages.ts`, `tools.ts` | `test/unit/tools.test.ts`, `test/unit/doors.test.ts` |
 | The JSON Schema checker: request-time shape, size and keyword checks; an interpreter for validation (no code generation) | `src/json-schema.ts` | `test/unit/tools.test.ts` |
-| Output checks in a worker thread with a 2 s limit, restarted on overrun, embedded in the release binary | `src/output-check.ts`, `src/output-check-worker.ts`, `scripts/build-release.ts` | `test/unit/tools.test.ts`, `test/security/tools.test.ts` |
+| Output checks in a pool of worker threads: one batch per answer with a 2 s budget, fair between clients, dropped on abort, restarted on overrun, embedded in the release binary | `src/output-check.ts`, `src/output-check-worker.ts`, `scripts/build-release.ts` | `test/unit/tools.test.ts`, `test/security/tools.test.ts` |
 | The output check between every adapter and every door: declared tools only, tool choice, parallel calls, arguments and JSON against the caller's schema, sapi's own call IDs, all-or-nothing calls | `src/output-guard.ts`, `src/gateway.ts` | `test/unit/tools.test.ts`, `test/security/tools.test.ts` |
 | Claude: fixed `--json-schema` envelopes, the `tools-v1` system section, `transcript-v2`, the parser's structured mode (envelope, direct calls by name, refused envelopes) | `src/prompts/tools-v1.ts`, `transcript-v2.ts`, `index.ts`, `src/providers/claude-sub/` | `test/security/tools.test.ts`, `test/unit/tools.test.ts` |
 | ChatGPT: function tools, tool choice, parallel calls, `text.format` and function-call items upstream; function calls read from the stream | `src/providers/chatgpt-sub/adapter.ts` | `test/unit/tools.test.ts`, `test/security/tools.test.ts` |
@@ -55,6 +55,35 @@ Date: 2026-11-29. Branch: `claude/optimistic-kapitsa-512e82`. Design: `docs/phas
   and come back as `invalid_output`.
 - **The dashboard** doesn't show tool names yet (it was being restyled in parallel); they're in the
   request log.
+
+## Review fixes (2026-11-30)
+
+A review of PR #10 found five things; all are fixed on the same branch.
+
+1. **One shared, serial check queue.** Every request's checks went through one FIFO worker, one job
+   per tool call, each allowed the full 2 s, so one app's slow schema with many calls could hold up
+   every other app's checks for a minute or more. Now each answer's checks (all its calls and the
+   JSON answer) go as one batch with one budget, to a pool of up to 4 workers. When all are busy
+   the next free worker goes to the client with the fewest batches running, then the one served
+   longest ago. A request that is aborted has its queued batch dropped and its running one stopped
+   (the request's AbortSignal is passed down). An answer may hold at most 128 calls. Tested:
+   another app's check waits at most one budget behind three slow answers, and a client that hangs
+   up while queued never has its check run (`test/security/tools.test.ts`,
+   `test/unit/tools.test.ts`).
+2. **A caller tool named `StructuredOutput`** collided with the `claude` CLI's own answer tool and
+   could never be called on Claude. The name is now reserved (any case) and refused with a 400 at
+   every door, for every provider, so a request behaves the same whichever provider serves it.
+3. **A failed tool result** (Anthropic's `is_error`) lost its flag on the way to ChatGPT, whose
+   Responses API has no such field. It now goes as `Error: <result>`, as the Claude transcript
+   marks it with `error="true"`.
+4. **Streamed errors.** A streamed request with held output has already been answered 200 when the
+   provider's output begins, so a refused answer comes as an error event in the stream, not a 502.
+   The behaviour stays; `src/output-guard.ts`, the connect and troubleshooting pages and this
+   record now say so.
+5. **Text before a failing call.** With tools optional, text streams as it comes, so it can reach
+   the caller before a call that then fails. Kept, and the header now says so: holding text
+   whenever tools are offered would turn off streaming for every agent app. Nothing of a failed
+   call or JSON answer is ever sent, and text is still held when a call is required.
 
 ## Decisions and changes from the design
 

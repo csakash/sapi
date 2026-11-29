@@ -53,7 +53,7 @@ sapi alerts     # anything unusual from the last 7 days</code></pre>
     <tr><td><code>provider_paused</code> (503)</td><td>That subscription was paused with a kill switch</td><td><code>sapi resume</code>, or the switch on the dashboard</td></tr>
     <tr><td><code>provider_not_ready</code> (503)</td><td>Not signed in, or a readiness check failed</td><td>Run <code>sapi doctor</code></td></tr>
     <tr><td><code>upstream_error</code> (502)</td><td>The provider failed, or answered with something unusable</td><td>Retry; if it keeps happening, run <code>sapi doctor</code></td></tr>
-    <tr><td><code>invalid_output</code> (502)</td><td>The model's tool call or JSON answer didn't match the schema your app declared, so SAPI refused it</td><td>Retry; if it keeps happening, simplify the schema</td></tr>
+    <tr><td><code>invalid_output</code> (502, or an error event in a stream)</td><td>The model's tool call or JSON answer didn't match the schema your app declared, so SAPI refused it. A streamed request has already started with HTTP 200, so the error comes as the stream's last event</td><td>Retry; if it keeps happening, simplify the schema</td></tr>
     <tr><td><code>timeout</code> (504)</td><td>No reply in time</td><td>Retry, or raise the timeout in the config</td></tr>
   </tbody>
 </table>

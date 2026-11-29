@@ -1,23 +1,45 @@
 /**
- * Runs output validation in a worker thread with a time limit (ARI-42 OUT-1, AUTH-4).
+ * Runs output validation in worker threads with a time limit (ARI-42 OUT-1, AUTH-4).
  *
  * Client schemas can carry regular expressions, and some take exponential time on the wrong
  * input. Running them on the gateway's own thread would let one request stall every other
- * request and the kill switches with it. So checks go to one long-lived worker, one batch at a
- * time; a batch that overruns its limit gets the worker stopped (which stops the regex: checked
- * on Bun 1.3) and fails as "took too long", and the next batch starts a fresh worker.
+ * request and the kill switches with it. So checks run in a small pool of long-lived workers:
+ *
+ *   - one batch per request: the output check sends all of an answer's checks together (every
+ *     tool call and the JSON answer), and the batch gets one time budget;
+ *   - a batch that overruns gets its worker stopped (which stops the regex: checked on Bun
+ *     1.3.14) and fails as "took too long"; the slot starts a fresh worker for the next batch;
+ *   - when every worker is busy, the next free worker goes to the waiting client with the fewest
+ *     batches running (then the one served longest ago), so one app's slow schemas can delay
+ *     another app's checks by at most one budget;
+ *   - a batch whose request is aborted (client gone, kill switch, timeout) is dropped from the
+ *     queue, or its worker is stopped if it is running; its checks never run, or stop.
  */
 import type { JsonSchema, Problem } from "./json-schema.ts";
 
 export type Check = { schema: JsonSchema; value: unknown };
 
-type Pending = {
-  id: number;
-  checks: Check[];
-  resolve: (r: Array<Problem | null>) => void;
+export type CheckOptions = {
+  /** Fairness key: the client the request belongs to. */
+  key?: string;
+  /** The request's signal: aborting it drops the batch, or stops it if it is running. */
+  signal?: AbortSignal;
 };
 
+type Job = {
+  id: number;
+  key: string;
+  checks: Check[];
+  resolve: (r: Array<Problem | null>) => void;
+  reject: (e: unknown) => void;
+  signal?: AbortSignal;
+  onAbort?: () => void;
+};
+
+type Slot = { worker: Worker; job: Job | null; timer?: ReturnType<typeof setTimeout> };
+
 export const DEFAULT_CHECK_TIMEOUT_MS = 2000;
+export const DEFAULT_CHECK_WORKERS = 4;
 
 /**
  * The worker's entry point. A release binary embeds it as a second entry point
@@ -27,86 +49,174 @@ const COMPILED = import.meta.url.startsWith("file:///$bunfs/");
 const WORKER_URL = new URL(COMPILED ? "./output-check-worker.js" : "./output-check-worker.ts", import.meta.url).href;
 
 const TOO_SLOW: Problem = { path: "$", message: "took too long to check against this schema" };
+const UNCHECKED: Problem = { path: "$", message: "couldn't be checked" };
+
+export type CheckerStats = {
+  /** Batches handed to a worker. */
+  started: number;
+  /** Batches that overran their budget (their worker was stopped). */
+  timedOut: number;
+  /** Batches dropped or stopped because their request was aborted. */
+  cancelled: number;
+};
 
 export class OutputChecker {
-  private worker: Worker | null = null;
-  private readonly queue: Pending[] = [];
-  private current: { job: Pending; timer: ReturnType<typeof setTimeout> } | null = null;
+  private readonly slots: Slot[] = [];
+  /** Waiting batches per client, and when each client was last served. */
+  private readonly queues = new Map<string, Job[]>();
+  private readonly lastServed = new Map<string, number>();
+  private served = 0;
   private nextId = 1;
   private closed = false;
-  /** How many times a check overran and the worker was stopped (for tests and doctor). */
-  restarts = 0;
+  readonly stats: CheckerStats = { started: 0, timedOut: 0, cancelled: 0 };
 
-  constructor(private readonly timeoutMs = DEFAULT_CHECK_TIMEOUT_MS) {}
+  constructor(
+    private readonly timeoutMs = DEFAULT_CHECK_TIMEOUT_MS,
+    private readonly maxWorkers = DEFAULT_CHECK_WORKERS,
+  ) {}
 
-  /** Check values against schemas; one result per check, null when the value fits. */
-  check(checks: Check[]): Promise<Array<Problem | null>> {
+  /** How many times a batch overran and its worker was stopped. */
+  get restarts(): number {
+    return this.stats.timedOut;
+  }
+
+  /**
+   * Check values against schemas, as one batch with one time budget; one result per check, null
+   * when the value fits. Rejects with the signal's reason if the request is aborted first.
+   */
+  check(checks: Check[], opts: CheckOptions = {}): Promise<Array<Problem | null>> {
     if (checks.length === 0) return Promise.resolve([]);
-    if (this.closed) return Promise.resolve(checks.map(() => ({ path: "$", message: "couldn't be checked" })));
-    return new Promise((resolve) => {
-      this.queue.push({ id: this.nextId++, checks, resolve });
+    if (this.closed) return Promise.resolve(checks.map(() => UNCHECKED));
+    if (opts.signal?.aborted) return Promise.reject(opts.signal.reason);
+    return new Promise((resolve, reject) => {
+      const job: Job = { id: this.nextId++, key: opts.key ?? "", checks, resolve, reject };
+      if (opts.signal) {
+        job.signal = opts.signal;
+        job.onAbort = () => this.cancel(job);
+        opts.signal.addEventListener("abort", job.onAbort, { once: true });
+      }
+      const q = this.queues.get(job.key);
+      if (q) q.push(job);
+      else this.queues.set(job.key, [job]);
       this.pump();
     });
   }
 
   close(): void {
     this.closed = true;
-    this.stopWorker();
-    if (this.current) {
-      clearTimeout(this.current.timer);
-      this.current.job.resolve(this.current.job.checks.map(() => TOO_SLOW));
-      this.current = null;
+    for (const slot of this.slots.splice(0)) {
+      if (slot.timer) clearTimeout(slot.timer);
+      slot.worker.terminate();
+      const job = slot.job;
+      if (job) this.settle(job, () => job.resolve(job.checks.map(() => UNCHECKED)));
     }
-    for (const j of this.queue.splice(0))
-      j.resolve(j.checks.map(() => ({ path: "$", message: "couldn't be checked" })));
+    for (const q of this.queues.values())
+      for (const j of q) this.settle(j, () => j.resolve(j.checks.map(() => UNCHECKED)));
+    this.queues.clear();
   }
 
-  private ensureWorker(): Worker {
-    if (this.worker) return this.worker;
-    const w = new Worker(WORKER_URL);
-    // Bun's Worker has unref(): an idle checker never keeps the process alive.
-    (w as unknown as { unref?: () => void }).unref?.();
-    w.onmessage = (e: MessageEvent<{ id: number; results: Array<Problem | null> }>) => {
-      const cur = this.current;
-      if (!cur || e.data.id !== cur.job.id) return;
-      clearTimeout(cur.timer);
-      this.current = null;
-      cur.job.resolve(e.data.results);
+  /** Finish a batch once: stop listening for its abort, then resolve or reject it. */
+  private settle(job: Job, fn: () => void): void {
+    if (job.signal && job.onAbort) job.signal.removeEventListener("abort", job.onAbort);
+    fn();
+  }
+
+  private cancel(job: Job): void {
+    const reason = job.signal?.reason;
+    const q = this.queues.get(job.key);
+    const i = q?.indexOf(job) ?? -1;
+    if (q && i >= 0) {
+      q.splice(i, 1);
+      if (q.length === 0) this.queues.delete(job.key);
+      this.stats.cancelled++;
+      job.reject(reason);
+      return;
+    }
+    const slot = this.slots.find((s) => s.job === job);
+    if (slot) {
+      this.stats.cancelled++;
+      this.retire(slot);
+      job.reject(reason);
       this.pump();
-    };
-    w.onerror = () => {
-      const cur = this.current;
-      this.stopWorker();
-      if (cur) {
-        clearTimeout(cur.timer);
-        this.current = null;
-        cur.job.resolve(cur.job.checks.map(() => ({ path: "$", message: "couldn't be checked" })));
+    }
+  }
+
+  /** The next waiting batch: from the client with the fewest running, then the one served longest ago. */
+  private nextJob(): Job | undefined {
+    let best: string | undefined;
+    let bestRunning = Number.POSITIVE_INFINITY;
+    let bestServed = Number.POSITIVE_INFINITY;
+    for (const key of this.queues.keys()) {
+      const running = this.slots.filter((s) => s.job?.key === key).length;
+      const served = this.lastServed.get(key) ?? -1;
+      if (running < bestRunning || (running === bestRunning && served < bestServed)) {
+        best = key;
+        bestRunning = running;
+        bestServed = served;
       }
-      this.pump();
-    };
-    this.worker = w;
-    return w;
+    }
+    if (best === undefined) return undefined;
+    const q = this.queues.get(best)!;
+    const job = q.shift()!;
+    if (q.length === 0) this.queues.delete(best);
+    this.lastServed.set(best, this.served++);
+    return job;
   }
 
-  private stopWorker(): void {
-    if (!this.worker) return;
-    this.worker.terminate();
-    this.worker = null;
+  /** Stop a slot's worker and free the slot; a new worker is started when it is needed. */
+  private retire(slot: Slot): void {
+    if (slot.timer) clearTimeout(slot.timer);
+    slot.worker.terminate();
+    const i = this.slots.indexOf(slot);
+    if (i >= 0) this.slots.splice(i, 1);
+  }
+
+  private newSlot(): Slot {
+    const worker = new Worker(WORKER_URL);
+    // Bun's Worker has unref(): an idle checker never keeps the process alive.
+    (worker as unknown as { unref?: () => void }).unref?.();
+    const slot: Slot = { worker, job: null };
+    worker.onmessage = (e: MessageEvent<{ id: number; results: Array<Problem | null> }>) => {
+      const job = slot.job;
+      if (!job || e.data.id !== job.id) return;
+      if (slot.timer) clearTimeout(slot.timer);
+      slot.job = null;
+      this.settle(job, () => job.resolve(e.data.results));
+      this.pump();
+    };
+    worker.onerror = () => {
+      const job = slot.job;
+      this.retire(slot);
+      if (job) this.settle(job, () => job.resolve(job.checks.map(() => UNCHECKED)));
+      this.pump();
+    };
+    this.slots.push(slot);
+    return slot;
   }
 
   private pump(): void {
-    if (this.current || this.closed) return;
-    const job = this.queue.shift();
-    if (!job) return;
-    const timer = setTimeout(() => {
-      if (this.current?.job !== job) return;
-      this.current = null;
-      this.restarts++;
-      this.stopWorker();
-      job.resolve(job.checks.map(() => TOO_SLOW));
+    while (!this.closed && this.queues.size > 0) {
+      let slot = this.slots.find((s) => s.job === null);
+      if (!slot) {
+        if (this.slots.length >= this.maxWorkers) return;
+        slot = this.newSlot();
+      }
+      const job = this.nextJob();
+      if (!job) return;
+      this.run(slot, job);
+    }
+  }
+
+  private run(slot: Slot, job: Job): void {
+    slot.job = job;
+    this.stats.started++;
+    slot.timer = setTimeout(() => {
+      if (slot.job !== job) return;
+      this.stats.timedOut++;
+      this.retire(slot);
+      this.settle(job, () => job.resolve(job.checks.map(() => TOO_SLOW)));
       this.pump();
     }, this.timeoutMs);
-    this.current = { job, timer };
-    this.ensureWorker().postMessage({ id: job.id, checks: job.checks });
+    slot.worker.postMessage({ id: job.id, checks: job.checks });
   }
 }

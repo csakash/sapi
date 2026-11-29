@@ -113,6 +113,8 @@ export type StartOptions = {
   /** Tests: replace or add adapters. */
   adapters?: Partial<Record<ProviderId, ProviderAdapter>>;
   switchPollMs?: number;
+  /** Tests: the output check's time budget per answer and its worker count. */
+  outputCheck?: { timeoutMs?: number; workers?: number };
 };
 
 export type Running = {
@@ -202,7 +204,13 @@ export async function startGateway(o: StartOptions): Promise<Running> {
   adapters.set("fake", new FakeAdapter());
   for (const [id, a] of Object.entries(o.adapters ?? {})) if (a) adapters.set(id as ProviderId, a);
 
-  const gateway = new Gateway({ db, cfg, adapters, ...(o.switchPollMs ? { switchPollMs: o.switchPollMs } : {}) });
+  const gateway = new Gateway({
+    db,
+    cfg,
+    adapters,
+    ...(o.switchPollMs ? { switchPollMs: o.switchPollMs } : {}),
+    ...(o.outputCheck ? { outputCheck: o.outputCheck } : {}),
+  });
   gateway.startPolling();
   const { hostname, port } = listenAddress(cfg);
   const dashboardHolder: { current: DashboardContext | null } = { current: null };

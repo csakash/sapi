@@ -45,6 +45,10 @@ memory, code execution and tool search); custom (free-form grammar) tools; the l
   choice is `none`, a different tool from the one forced, no call when one is `required`, two calls
   with parallel calls off, arguments or JSON that don't match: all are a **502 `invalid_output`**
   (a new error kind, metered and alerted on). No bad output reaches the caller, streamed or not.
+  *Corrected after review:* a streamed request has already been answered 200 when the provider's
+  output began, so it gets the error as an event in the stream; and with tools optional, text
+  before a call streams as it comes, so it can reach the caller before a call that then fails.
+  Nothing of a failed call or JSON answer is ever sent.
 - **No automatic retry.** A repair attempt would spend a second subscription request without the
   caller knowing; the 502 says what failed (the schema path, never the value).
 - **The checker is in-tree** (`src/json-schema.ts`): an interpreter, no code generation, so no ajv
@@ -63,7 +67,8 @@ memory, code execution and tool search); custom (free-form grammar) tools; the l
 - **Changed in the build: every `pattern` is supported, and the check runs off the gateway's
   thread.** The design refused risky patterns with a 400, but Zod's own `.email()` pattern has
   nested repetition and lookaheads, so that would have refused ordinary Zod users. Instead every
-  output check runs in one long-lived worker thread with a 2 s limit; a check that overruns gets
+  output check runs in a worker thread with a 2 s limit (after review: a small pool, one batch per
+  answer, fair between clients, dropped on abort; see `docs/phase5-notes.md`); a check that overruns gets
   the worker stopped (which stops the regex: checked on Bun 1.3.14) and fails as "took too long".
   Finding: Bun's regex engine itself gives up after about 0.3 s of backtracking and reports no
   match, so one bad pattern fails closed quickly; the worker covers schemas that chain many.

@@ -25,15 +25,31 @@ const MAX_ARGUMENTS_CHARS = 1024 * 1024;
 
 const bad = (message: string, param: string) => new GatewayError("bad_request", message, { param });
 
+/**
+ * The `claude` CLI's own answer tool is called StructuredOutput, and sapi reads a block of that
+ * name as its envelope, so a caller's tool can't have it (any case) with any provider.
+ */
+export const RESERVED_TOOL_NAME = "StructuredOutput";
+
+/** A tool name, checked: the shared pattern, and not the reserved name. */
+function toolName(name: unknown, where: string): string {
+  if (typeof name !== "string" || !TOOL_NAME_RE.test(name))
+    throw bad(`Invalid request: ${where}: a tool name is 1-64 letters, digits, "_" or "-".`, where);
+  if (name.toLowerCase() === RESERVED_TOOL_NAME.toLowerCase())
+    throw bad(
+      `Invalid request: ${where}: the tool name "${RESERVED_TOOL_NAME}" is reserved (the claude CLI uses it for its own answers). Give the tool another name.`,
+      where,
+    );
+  return name;
+}
+
 /** One function tool, checked. `where` names it in errors, e.g. "tools[2]". */
 export function toolSpec(
   raw: { name: unknown; description?: unknown; parameters?: unknown; strict?: unknown },
   where: string,
 ): ToolSpec {
-  if (typeof raw.name !== "string" || !TOOL_NAME_RE.test(raw.name))
-    throw bad(`Invalid request: ${where}: a tool name is 1-64 letters, digits, "_" or "-".`, where);
   const spec: ToolSpec = {
-    name: raw.name,
+    name: toolName(raw.name, where),
     parameters:
       raw.parameters === undefined || raw.parameters === null
         ? { type: "object", properties: {} }
@@ -138,9 +154,11 @@ export function argumentsText(v: unknown, where: string): string {
 
 /** An earlier call in the conversation, as the client sent it back. */
 export function historyCall(id: unknown, name: unknown, args: unknown, where: string): ToolCall {
-  if (typeof name !== "string" || !TOOL_NAME_RE.test(name))
-    throw bad(`Invalid request: ${where}: a tool name is 1-64 letters, digits, "_" or "-".`, where);
-  return { id: callId(id, `${where}.id`), name, arguments: argumentsText(args, `${where}.arguments`) };
+  return {
+    id: callId(id, `${where}.id`),
+    name: toolName(name, where),
+    arguments: argumentsText(args, `${where}.arguments`),
+  };
 }
 
 /**

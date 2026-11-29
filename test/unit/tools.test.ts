@@ -525,7 +525,7 @@ describe("the output check", () => {
     }
     const out: CanonicalEvent[] = [];
     const log = { called: [] as string[] };
-    for await (const e of guardOutput(req, src(), checker, log)) out.push(e);
+    for await (const e of guardOutput(req, src(), checker, { log })) out.push(e);
     return { out, log };
   }
   const raw = (name: string, args: string): CanonicalEvent => ({
@@ -859,5 +859,192 @@ describe("the fake provider's example values", () => {
       { type: "object", properties: { l: { type: "array", minItems: 2, items: { enum: ["a"] } } }, required: ["l"] },
     ])
       expect(validate(s as JsonSchema, exampleFor(s as JsonSchema))).toBeNull();
+  });
+});
+
+describe("review fixes: the output-check pool", () => {
+  // Ten catastrophic branches: about 3 s of regex work on 40 "x"s, beyond any budget below.
+  const slowSchema = { anyOf: Array.from({ length: 10 }, () => ({ type: "string", pattern: "^(x+)+y$" })) };
+  const slow = { schema: slowSchema as JsonSchema, value: "x".repeat(40) };
+  const quick = { schema: WEATHER as JsonSchema, value: { city: "P" } };
+
+  test("one app's slow batches delay another app's check by at most one budget", async () => {
+    const c = new OutputChecker(400, 1);
+    try {
+      const a = [1, 2, 3].map(() => c.check([slow], { key: "app-a" }));
+      await Bun.sleep(50);
+      const t = performance.now();
+      expect(await c.check([quick], { key: "app-b" })).toEqual([null]);
+      // In arrival order it would wait behind all three of app A's batches (1.2 s).
+      expect(performance.now() - t).toBeLessThan(700);
+      expect((await Promise.all(a)).map((r) => r[0]?.message)).toEqual(
+        Array(3).fill("took too long to check against this schema"),
+      );
+    } finally {
+      c.close();
+    }
+  });
+
+  test("an aborted request's queued batch is dropped and never runs", async () => {
+    const c = new OutputChecker(400, 1);
+    try {
+      const running = c.check([slow], { key: "app-a" });
+      const ac = new AbortController();
+      const queued = c.check([quick], { key: "app-b", signal: ac.signal });
+      ac.abort(new Error("client gone"));
+      await expect(queued).rejects.toThrow("client gone");
+      await running;
+      await Bun.sleep(50);
+      expect(c.stats).toEqual({ started: 1, timedOut: 1, cancelled: 1 });
+    } finally {
+      c.close();
+    }
+  });
+
+  test("an aborted request's running batch is stopped, and the next one gets a fresh worker", async () => {
+    const c = new OutputChecker(5000, 1);
+    try {
+      const ac = new AbortController();
+      const t = performance.now();
+      const running = c.check([slow], { signal: ac.signal });
+      await Bun.sleep(100);
+      ac.abort(new Error("kill switch"));
+      await expect(running).rejects.toThrow("kill switch");
+      expect(await c.check([quick])).toEqual([null]);
+      expect(performance.now() - t).toBeLessThan(2000);
+      expect(c.stats.cancelled).toBe(1);
+    } finally {
+      c.close();
+    }
+  });
+});
+
+describe("review fixes: the output check", () => {
+  const req: CanonicalRequest = {
+    id: "req_b",
+    clientId: "cli_b",
+    door: "chat",
+    alias: "m",
+    provider: "fake",
+    model: "fake-tools-1",
+    messages: [{ role: "user", text: "hi" }],
+    stream: false,
+    ignoredParams: [],
+    tools: [{ name: "get_weather", parameters: WEATHER, strict: false }],
+    toolChoice: { type: "auto" },
+  };
+  const call = (n: number): CanonicalEvent => ({
+    type: "tool_call",
+    call: { id: "up", name: "get_weather", arguments: `{"city":"c${n}"}` },
+  });
+  async function drain(events: CanonicalEvent[], c: Pick<OutputChecker, "check">) {
+    async function* src() {
+      for (const e of events) yield e;
+    }
+    const out: CanonicalEvent[] = [];
+    for await (const e of guardOutput(req, src(), c as OutputChecker)) out.push(e);
+    return out;
+  }
+
+  test("all of an answer's calls are checked in one batch, keyed by client", async () => {
+    const batches: Array<{ n: number; key: string | undefined }> = [];
+    const spy = {
+      check: async (checks: unknown[], opts?: { key?: string }) => {
+        batches.push({ n: checks.length, key: opts?.key });
+        return checks.map(() => null);
+      },
+    };
+    const out = await drain([call(1), call(2), call(3), { type: "done", finish: "stop" }], spy);
+    expect(batches).toEqual([{ n: 3, key: "cli_b" }]);
+    expect(out.filter((e) => e.type === "tool_call")).toHaveLength(3);
+  });
+
+  test("more than 128 calls in one answer is invalid output, before any check runs", async () => {
+    let ran = 0;
+    const spy = {
+      check: async (checks: unknown[]) => {
+        ran++;
+        return checks.map(() => null);
+      },
+    };
+    const events = [
+      ...Array.from({ length: 129 }, (_, i) => call(i)),
+      { type: "done", finish: "stop" } as CanonicalEvent,
+    ];
+    await expect(drain(events, spy)).rejects.toThrow("more than 128 tool calls in one answer");
+    expect(ran).toBe(0);
+  });
+
+  test("a later call that fails names that call's tool; none of the calls is sent", async () => {
+    const spy = {
+      check: async (checks: unknown[]) =>
+        checks.map((_, i) => (i === 1 ? { path: "$.city", message: "is wrong" } : null)),
+    };
+    await expect(drain([call(1), call(2), { type: "done", finish: "stop" }], spy)).rejects.toThrow(
+      "in the call to get_weather, city is wrong",
+    );
+  });
+});
+
+describe("review fixes: the reserved tool name and failed tool results", () => {
+  test.each([
+    [
+      chatDoor,
+      {
+        model: "m",
+        messages: [{ role: "user", content: "hi" }],
+        tools: [{ type: "function", function: { name: "StructuredOutput" } }],
+      },
+    ],
+    [responsesDoor, { model: "m", input: "hi", tools: [{ type: "function", name: "structuredoutput" }] }],
+    [
+      messagesDoor,
+      {
+        model: "m",
+        messages: [{ role: "user", content: "hi" }],
+        tools: [{ name: "STRUCTUREDOUTPUT", input_schema: { type: "object" } }],
+      },
+    ],
+  ] as Array<[Door, unknown]>)("%#: a tool named StructuredOutput (any case) is a 400 at every door", (door, body) => {
+    const e = refused(() => door.parse(body, false));
+    expect(e.status).toBe(400);
+    expect(e.message).toContain('the tool name "StructuredOutput" is reserved');
+  });
+
+  test("a tool_result marked is_error reaches ChatGPT marked in words", () => {
+    const p = messagesDoor.parse(
+      {
+        model: "gpt",
+        messages: [
+          { role: "user", content: "hi" },
+          {
+            role: "assistant",
+            content: [{ type: "tool_use", id: "toolu_1", name: "get_weather", input: { city: "P" } }],
+          },
+          {
+            role: "user",
+            content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "city not found", is_error: true }],
+          },
+        ],
+      },
+      false,
+    );
+    const body = responsesBody({
+      id: "r",
+      clientId: "c",
+      door: "messages",
+      alias: "gpt",
+      provider: "chatgpt-sub",
+      model: "gpt-test-1",
+      messages: p.messages,
+      stream: false,
+      ignoredParams: [],
+    }) as { input: Array<Record<string, unknown>> };
+    expect(body.input[2]).toEqual({
+      type: "function_call_output",
+      call_id: "toolu_1",
+      output: "Error: city not found",
+    });
+    expect(renderPromptV2(p.messages)).toContain('error="true"');
   });
 });

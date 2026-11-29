@@ -44,9 +44,17 @@ export type ChatGptAdapterOptions = {
   onEvent?: (kind: string, detail: Record<string, unknown>) => void;
 };
 
+/** The fixed mark on a tool result the app reported as failed. */
+export const TOOL_ERROR_PREFIX = "Error: ";
+
 /** One internal message as Responses input items (tool history as function call items). */
 function inputItems(m: CanonicalMessage): Array<Record<string, unknown>> {
-  if (m.role === "tool") return [{ type: "function_call_output", call_id: m.callId, output: m.text }];
+  // The Responses API has no error flag on a result, so a failed one (Anthropic's `is_error`) is
+  // marked in words, as the Claude transcript marks it with error="true".
+  if (m.role === "tool")
+    return [
+      { type: "function_call_output", call_id: m.callId, output: m.isError ? `${TOOL_ERROR_PREFIX}${m.text}` : m.text },
+    ];
   if (m.role === "assistant" && m.toolCalls?.length) {
     return [
       ...(m.text ? [{ type: "message", role: "assistant", content: m.text }] : []),
