@@ -1,4 +1,4 @@
-"""openai-python against sapi: Chat Completions (plain and streaming) and the Responses API.
+"""openai-python against sapi: Chat Completions (plain, streaming and a tool call) and the Responses API.
 
 Reads OPENAI_BASE_URL and OPENAI_API_KEY from the environment, as the SDK does on its own.
 SAPI_CLAUDE_MODEL (default haiku) and SAPI_CHATGPT_MODEL (default gpt; empty skips) pick the models.
@@ -45,6 +45,30 @@ def chat_stream():
     return "".join(c.choices[0].delta.content or "" for c in s if c.choices)
 
 
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_weather",
+            "parameters": {
+                "type": "object",
+                "properties": {"city": {"type": "string"}},
+                "required": ["city"],
+                "additionalProperties": False,
+            },
+        },
+    }
+]
+
+
+def tool_call():
+    # sapi hands back the model's call; this program (the app) would run it.
+    prompt = [{"role": "user", "content": "What's the weather in Paris right now? Use the tool."}]
+    r = client.chat.completions.create(model=CLAUDE, messages=prompt, tools=TOOLS)
+    call = (r.choices[0].message.tool_calls or [None])[0]
+    return call and f"{call.function.name}({call.function.arguments})"
+
+
 def responses():
     return client.responses.create(model=CHATGPT, input=PROMPT).output_text
 
@@ -52,5 +76,6 @@ def responses():
 print(f"openai-python {openai.__version__}")
 check(f"chat completions, {CLAUDE}", chat)
 check(f"chat completions streaming, {CLAUDE}", chat_stream)
+check(f"chat completions tool call, {CLAUDE}", tool_call)
 check(f"responses, {CHATGPT or 'ChatGPT'}", responses, skip=not CHATGPT)
 sys.exit(1 if failed else 0)

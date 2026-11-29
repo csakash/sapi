@@ -11,7 +11,7 @@ export const claudeManifest: ProviderManifest = {
   displayName: "Claude subscription",
   egressHosts: ["api.anthropic.com", "platform.claude.com", "claude.ai", "claude.com"],
   modelIdPattern: /^claude-[a-z0-9]+(-[a-z0-9]+)*$/,
-  supports: { tools: "none", jsonSchema: false, vision: false, params: [] },
+  supports: { tools: "emulated", jsonSchema: true, vision: false, params: [] },
   limitModel: "windows",
   bom: { component: "Claude Code CLI (claude)", testedVersions: ">=2.1.332" },
 };

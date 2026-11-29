@@ -12,14 +12,16 @@ profile's credentials. It only checks the exit code of `claude auth status`.
 | Step | What moves | Where it goes | Kept? |
 |---|---|---|---|
 | Client → sapi | messages, system prompt, model alias, parameters | sapi process memory | no bodies stored; one metadata row per request (`requests` table) |
-| sapi → child stdin | the caller's text; one user message is passed byte for byte, a multi-turn chat is rendered with `src/prompts/transcript-v1.ts` | the `claude` child | no |
-| sapi → child file | the caller's system prompt, in `system.txt` (0600) inside a per-request work dir | the `claude` child | deleted when the request ends; stale work dirs are removed at start-up |
+| sapi → child stdin | the caller's text; one user message is passed byte for byte, a multi-turn chat is rendered with `src/prompts/transcript-v1.ts`, and a chat with tool calls or results with `src/prompts/transcript-v2.ts` (results escaped and marked as data) | the `claude` child | no |
+| sapi → child file | the caller's system prompt, in `system.txt` (0600) inside a per-request work dir; with tools or a JSON answer, followed by sapi's `tools-v1` section: the declared tools (names, descriptions, parameter schemas) and the output schema | the `claude` child | deleted when the request ends; stale work dirs are removed at start-up |
 | child → Anthropic | the prompt and system prompt | `api.anthropic.com` through sapi's egress proxy (allowlist: `api.anthropic.com`, `platform.claude.com`, `claude.ai`, `claude.com`) | Anthropic's terms for your plan; check the model-training setting in Claude's privacy settings |
-| child → sapi | stream-json events: text, usage, cost, timings, usage windows | sapi, parsed with Zod | usage numbers and window readings only |
-| sapi → client | text, usage, finish reason | the client | no |
+| child → sapi | stream-json events: text, usage, cost, timings, usage windows; with tools or JSON, the structured answer and any call the model wrote to a declared tool by name | sapi, parsed with Zod, then the output check (every call and JSON answer validated against the caller's schema) | usage numbers, window readings, and the names of checked tool calls |
+| sapi → client | text, tool calls with sapi's own IDs, usage, finish reason | the client | no |
 
 What sapi adds to your data: nothing for a single message; for a multi-turn chat, the versioned
-transcript wrapper and nothing else (tested in `test/security/env-scrub.test.ts`). The CLI's own
+transcript wrapper and nothing else (tested in `test/security/env-scrub.test.ts`); with tools or
+JSON output, the versioned `tools-v1` section in the system prompt (tested in
+`test/security/tools.test.ts`). The CLI's own
 session files are off (`--no-session-persistence`).
 
 ## Command line
@@ -32,6 +34,17 @@ claude -p --output-format stream-json --verbose --include-partial-messages
   --tools "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' --max-turns 1
   --no-session-persistence --restricted --safe-mode --disable-slash-commands
 ```
+
+With tools or a JSON answer, one pair is added: `--json-schema <envelope>`, where the envelope is
+one of three constants in `src/prompts/tools-v1.ts`, never the caller's schema, so client text
+stays off the command line (other local users can read argv with `ps`). The CLI then lists its own
+output-only `StructuredOutput` tool, which the init check allows for these requests only.
+
+How the answer comes back (checked on 2.1.332, 2026-11-29): a final answer or a JSON object arrives
+through `StructuredOutput`. A tool call usually doesn't: the model writes the call straight to the
+caller's tool by name, the CLI answers "No such tool available" (it has no such tool, so nothing
+runs) and stops at `--max-turns 1` with `error_max_turns`. sapi reads the call from the stream
+instead, and the output check validates it like any provider's.
 
 `--safe-mode` and `--disable-slash-commands` were added in Phase 1 on top of the plan's flags: they
 turn off CLAUDE.md, skills, plugins, hooks and commands even if something lands in sapi's profile.
@@ -87,4 +100,5 @@ launcher works, rather than running unconfined.
 | `authentication_failed`, "Not logged in" | 503 `provider_not_ready` ("run sapi login claude"); retried once if `claude auth status` says signed in |
 | `model_not_found`, API 404 | 502 `upstream_error` ("check [models] in config") |
 | a rejected usage window, API 429 | 429 `provider_window_exhausted` with `Retry-After`; later calls fail fast until the reset |
-| init event lists any tool or MCP server | 502 `upstream_error`; the child is killed and a `child_unsafe_init` event is logged |
+| init event lists any tool or MCP server (`StructuredOutput` is allowed only when the request asked for tools or JSON) | 502 `upstream_error`; the child is killed and a `child_unsafe_init` event is logged |
+| no structured answer, or a call or JSON that breaks the caller's schema | 502 `invalid_output`; nothing of the answer is returned |

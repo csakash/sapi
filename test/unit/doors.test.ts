@@ -4,12 +4,12 @@
  * Every refusal is checked for echoes: caller text never reaches an error message (OUT-1, LOG-1).
  */
 import { describe, expect, test } from "bun:test";
-import type { CanonicalEvent, ErrorKind, Usage } from "../../src/canonical.ts";
+import type { CanonicalEvent, ErrorKind, FinishReason, Usage } from "../../src/canonical.ts";
 import { ERROR_STATUS, GatewayError } from "../../src/canonical.ts";
 import { openAiError } from "../../src/doors/chat.ts";
 import { messagesDoor } from "../../src/doors/messages.ts";
 import { responsesDoor } from "../../src/doors/responses.ts";
-import type { Door, DoorMeta, ParsedRequest } from "../../src/doors/types.ts";
+import type { Answer, Door, DoorMeta, ParsedRequest } from "../../src/doors/types.ts";
 
 /** Caller text planted in every bad request; it must never come back in an error. */
 const CANARY = "CANARY-7f3a91";
@@ -24,6 +24,14 @@ const parsed: ParsedRequest = {
   stream: true,
   ignoredParams: [],
 };
+
+/** A finished answer with no tool calls, for complete(). */
+const ans = (text: string, finish: FinishReason, u: Usage | undefined): Answer => ({
+  text,
+  toolCalls: [],
+  finish,
+  usage: u,
+});
 
 const START: CanonicalEvent = { type: "start", providerModel: "claude-sonnet-4-5" };
 const FULL: CanonicalEvent[] = [
@@ -167,13 +175,11 @@ describe("responses door: parsing", () => {
       "include",
       "max_output_tokens",
       "metadata",
-      "parallel_tool_calls",
       "reasoning",
       "service_tier",
       "store",
       "surprise",
       "temperature",
-      "tool_choice",
       "top_p",
       "truncation",
       "user",
@@ -207,7 +213,7 @@ describe("responses door: parsing", () => {
         { role: "user", content: "hi" },
         { role: "assistant", content: "hello" },
       ],
-      "The last message must be from the user.",
+      "The last message must be from the user or a tool result.",
     ],
   ])("conversation checks: %j", (input, message) => {
     const e = refusal(responsesDoor, { model: "sonnet", input });
@@ -227,12 +233,17 @@ describe("responses door: parsing", () => {
       "sapi is stateless: send the whole conversation in input.",
       "conversation",
     ],
-    [{ tools: [{ type: "function", name: CANARY }] }, "Tool calling isn't supported by sapi yet (planned).", "tools"],
     [
-      { text: { format: { type: "json_schema", name: CANARY, schema: {} } } },
-      "Structured output (text.format) isn't supported by sapi yet (planned).",
-      "text",
+      { tools: [{ type: "web_search", name: CANARY }] },
+      'Only function tools are supported: "web_search" would be run by the provider, and sapi never runs tools or lets a provider run them.',
+      "tools[0]",
     ],
+    [
+      { tools: [{ type: "custom", name: CANARY }] },
+      "Custom (free-form) tools aren't supported; declare a function tool with a JSON Schema.",
+      "tools[0]",
+    ],
+    [{ text: { format: { type: WEIRD } } }, 'text.format "(invalid-name)" isn\'t supported.', "text"],
     [{ background: true }, "Background responses aren't supported: sapi is stateless.", "background"],
     [
       { prompt: { id: `pmpt_${CANARY}` } },
@@ -264,22 +275,30 @@ describe("responses door: parsing", () => {
     expectNoEcho(responsesDoor, e);
   });
 
-  test.each(["function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output"])(
-    "a %s item is refused",
-    (type) => {
-      const e = refusal(responsesDoor, {
-        model: "sonnet",
-        input: [user, { type, call_id: CANARY, name: CANARY, output: CANARY }, user],
-      });
-      expect(e.message).toBe("Tool messages aren't supported by sapi yet (planned).");
-      expect(e.param).toBe("input[1]");
-      expectNoEcho(responsesDoor, e);
-    },
-  );
+  test.each(["custom_tool_call", "custom_tool_call_output"])("a %s item is refused", (type) => {
+    const e = refusal(responsesDoor, {
+      model: "sonnet",
+      input: [user, { type, call_id: CANARY, name: CANARY, output: CANARY }, user],
+    });
+    expect(e.message).toBe("Custom (free-form) tools aren't supported; declare a function tool with a JSON Schema.");
+    expect(e.param).toBe("input[1]");
+    expectNoEcho(responsesDoor, e);
+  });
 
-  test.each(["reasoning", "item_reference", "web_search_call"])("a %s item is refused, naming the type", (type) => {
+  test("an item_reference is refused: sapi is stateless", () => {
+    const e = refusal(responsesDoor, { model: "sonnet", input: [user, { type: "item_reference", id: CANARY }, user] });
+    expect(e.message).toBe(
+      "sapi is stateless: send the items themselves, not item_reference (set store: false in the client).",
+    );
+    expect(e.param).toBe("input[1]");
+    expectNoEcho(responsesDoor, e);
+  });
+
+  test.each(["reasoning", "web_search_call"])("a %s item is refused, naming the type", (type) => {
     const e = refusal(responsesDoor, { model: "sonnet", input: [{ type, id: CANARY, summary: [] }, user] });
-    expect(e.message).toBe(`Only message items are supported in input (input[0] is a "${type}" item).`);
+    expect(e.message).toBe(
+      `Only message and function call items are supported in input (input[0] is a "${type}" item).`,
+    );
     expectNoEcho(responsesDoor, e);
   });
 
@@ -290,7 +309,9 @@ describe("responses door: parsing", () => {
     );
     expectNoEcho(responsesDoor, part);
     const item = refusal(responsesDoor, { model: "sonnet", input: [{ type: WEIRD }, user] });
-    expect(item.message).toBe('Only message items are supported in input (input[0] is a "(invalid-name)" item).');
+    expect(item.message).toBe(
+      'Only message and function call items are supported in input (input[0] is a "(invalid-name)" item).',
+    );
     expectNoEcho(responsesDoor, item);
   });
 
@@ -322,7 +343,7 @@ describe("responses door: parsing", () => {
 
 describe("responses door: complete()", () => {
   test("the response object, with usage mapped (input includes cache reads and writes)", () => {
-    expect(responsesDoor.complete(meta, "Hello", "stop", usage)).toEqual({
+    expect(responsesDoor.complete(meta, parsed, ans("Hello", "stop", usage))).toEqual({
       id: "resp_abc123",
       object: "response",
       created_at: 1_700_000_000,
@@ -359,7 +380,7 @@ describe("responses door: complete()", () => {
   });
 
   test("no usage reported: zeros", () => {
-    const body = responsesDoor.complete(meta, "", "stop", undefined) as any;
+    const body = responsesDoor.complete(meta, parsed, ans("", "stop", undefined)) as any;
     expect(body.usage).toEqual({
       input_tokens: 0,
       input_tokens_details: { cached_tokens: 0 },
@@ -370,13 +391,13 @@ describe("responses door: complete()", () => {
   });
 
   test("finish length: incomplete, reason max_output_tokens", () => {
-    const body = responsesDoor.complete(meta, "Hel", "length", usage) as any;
+    const body = responsesDoor.complete(meta, parsed, ans("Hel", "length", usage)) as any;
     expect(body.status).toBe("incomplete");
     expect(body.incomplete_details).toEqual({ reason: "max_output_tokens" });
   });
 
   test("a request ID without the req_ prefix is used whole", () => {
-    const body = responsesDoor.complete({ ...meta, requestId: "xyz" }, "", "stop", undefined) as any;
+    const body = responsesDoor.complete({ ...meta, requestId: "xyz" }, parsed, ans("", "stop", undefined)) as any;
     expect(body.id).toBe("resp_xyz");
     expect(body.output[0].id).toBe("msg_xyz");
   });
@@ -384,7 +405,7 @@ describe("responses door: complete()", () => {
 
 describe("responses door: streaming", () => {
   const inProgress = {
-    ...(responsesDoor.complete(meta, "", "stop", undefined) as object),
+    ...(responsesDoor.complete(meta, parsed, ans("", "stop", undefined)) as object),
     status: "in_progress",
     output: [],
     usage: null,
@@ -422,7 +443,7 @@ describe("responses door: streaming", () => {
         output_index: 0,
         item: { type: "message", id: "msg_abc123", status: "completed", role: "assistant", content: [part] },
       },
-      { type: "response.completed", response: responsesDoor.complete(meta, "Hello", "stop", usage) },
+      { type: "response.completed", response: responsesDoor.complete(meta, parsed, ans("Hello", "stop", usage)) },
     ]);
   });
 
@@ -440,7 +461,7 @@ describe("responses door: streaming", () => {
     ]);
     expect(frames.map((f) => f.data.sequence_number)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(frames[4]!.data.text).toBe("");
-    expect(frames[7]!.data.response).toEqual(responsesDoor.complete(meta, "", "stop", undefined));
+    expect(frames[7]!.data.response).toEqual(responsesDoor.complete(meta, parsed, ans("", "stop", undefined)));
   });
 
   test("finish length ends with response.incomplete", () => {
@@ -451,7 +472,7 @@ describe("responses door: streaming", () => {
     ]).flat();
     const last = frames[frames.length - 1]!;
     expect(last.event).toBe("response.incomplete");
-    expect(last.data.response).toEqual(responsesDoor.complete(meta, "Hel", "length", undefined));
+    expect(last.data.response).toEqual(responsesDoor.complete(meta, parsed, ans("Hel", "length", undefined)));
   });
 
   test("limit events send nothing; a text before start still opens the lifecycle; nothing after done", () => {
@@ -574,7 +595,6 @@ describe("messages door: parsing", () => {
       "surprise",
       "temperature",
       "thinking",
-      "tool_choice",
       "top_k",
       "top_p",
     ]);
@@ -606,7 +626,7 @@ describe("messages door: parsing", () => {
         { role: "user", content: "hi" },
         { role: "assistant", content: "hello" },
       ],
-      "The last message must be from the user.",
+      "The last message must be from the user or a tool result.",
     ],
   ])("conversation checks: %j", (messages, message) => {
     const e = refusal(messagesDoor, { model: "sonnet", messages });
@@ -616,7 +636,11 @@ describe("messages door: parsing", () => {
 
   const user = { role: "user", content: `hello ${CANARY}` };
   test.each([
-    [{ tools: [{ name: CANARY, input_schema: {} }] }, "Tool calling isn't supported by sapi yet (planned).", "tools"],
+    [
+      { tools: [{ type: "web_search_20250305", name: CANARY }] },
+      'Only function tools are supported: "web_search_20250305" would be run by the provider, and sapi never runs tools or lets a provider run them.',
+      "tools[0]",
+    ],
     [
       { mcp_servers: [{ type: "url", url: `https://${CANARY}.example`, name: CANARY }] },
       "MCP servers (mcp_servers) aren't supported by sapi.",
@@ -656,18 +680,17 @@ describe("messages door: parsing", () => {
     },
   );
 
-  test.each(["tool_use", "tool_result", "server_tool_use", "web_search_tool_result"])(
-    "a %s block is refused",
-    (type) => {
-      const e = refusal(messagesDoor, {
-        model: "sonnet",
-        messages: [user, { role: "assistant", content: [{ type, id: CANARY, content: CANARY }] }, user],
-      });
-      expect(e.message).toBe("Tool messages aren't supported by sapi yet (planned).");
-      expect(e.param).toBe("messages[1]");
-      expectNoEcho(messagesDoor, e);
-    },
-  );
+  test.each(["server_tool_use", "web_search_tool_result"])("a %s block is refused", (type) => {
+    const e = refusal(messagesDoor, {
+      model: "sonnet",
+      messages: [user, { role: "assistant", content: [{ type, id: CANARY, content: CANARY }] }, user],
+    });
+    expect(e.message).toBe(
+      `Only function tools are supported: "${type}" would be run by the provider, and sapi never runs tools or lets a provider run them.`,
+    );
+    expect(e.param).toBe("messages[1]");
+    expectNoEcho(messagesDoor, e);
+  });
 
   test("a weird block type is masked, never echoed", () => {
     const e = refusal(messagesDoor, { model: "sonnet", messages: [{ role: "user", content: [{ type: WEIRD }] }] });
@@ -705,7 +728,7 @@ describe("messages door: parsing", () => {
 
 describe("messages door: complete()", () => {
   test("the message object, with usage mapped (input excludes cache reads and writes)", () => {
-    expect(messagesDoor.complete(meta, "Hello", "stop", usage)).toEqual({
+    expect(messagesDoor.complete(meta, parsed, ans("Hello", "stop", usage))).toEqual({
       id: "msg_abc123",
       type: "message",
       role: "assistant",
@@ -722,11 +745,11 @@ describe("messages door: complete()", () => {
     ["length", "max_tokens"],
     ["tool_calls", "tool_use"],
   ] as const)("finish %s → stop_reason %s", (finish, stopReason) => {
-    expect((messagesDoor.complete(meta, "x", finish, usage) as any).stop_reason).toBe(stopReason);
+    expect((messagesDoor.complete(meta, parsed, ans("x", finish, usage)) as any).stop_reason).toBe(stopReason);
   });
 
   test("no usage reported: zeros", () => {
-    expect((messagesDoor.complete(meta, "", "stop", undefined) as any).usage).toEqual({
+    expect((messagesDoor.complete(meta, parsed, ans("", "stop", undefined)) as any).usage).toEqual({
       input_tokens: 0,
       output_tokens: 0,
       cache_creation_input_tokens: 0,
@@ -858,6 +881,7 @@ describe("error bodies", () => {
       provider_paused: "api_error",
       provider_not_ready: "api_error",
       upstream_error: "api_error",
+      invalid_output: "api_error",
       timeout: "timeout_error",
       client_closed: "api_error",
       internal_error: "api_error",

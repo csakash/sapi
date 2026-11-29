@@ -41,6 +41,13 @@ bun run ci           # everything that must pass before a push (there is no host
 - `src/secrets.ts` (where provider sign-ins live), `src/egress-fetch.ts` (sapi's own outbound
   calls), `src/doors/` (one file per API format, sharing `types.ts`), `src/providers/chatgpt-sub/`
   (Sign in with ChatGPT and the Responses API).
+- Tool calling and JSON output (Phase 5): `src/doors/tools.ts` (what the doors share),
+  `src/json-schema.ts` (the schema checker), `src/output-guard.ts` (the output check every answer
+  passes), `src/output-check.ts` and `src/output-check-worker.ts` (the checks run in a worker with
+  a time limit; the release build embeds the worker as a second entry point),
+  `src/prompts/tools-v1.ts` and `transcript-v2.ts` (Claude's imitated tools). sapi never runs a
+  tool, and client tool text never goes on the `claude` command line: `--json-schema` only ever
+  carries the constants in `tools-v1.ts`.
 - `src/dashboard/`: the admin session (`admin.ts`), the admin API (`api.ts`), its numbers and cards
   (`stats.ts`, `views.ts`), the live feed (`live.ts`), `sapi dashboard` and `sapi alerts`
   (`cli.ts`), the shared API types (`types.ts`) and the browser code in `ui/`.

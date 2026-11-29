@@ -4,6 +4,7 @@
  * stdin and a system-prompt file, never through argv.
  */
 import { GatewayError } from "../../canonical.ts";
+import { ENVELOPES, type EnvelopeKind } from "../../prompts/tools-v1.ts";
 import { claudeManifest } from "./manifest.ts";
 
 /** The only environment variables a Claude child (or the bridge in front of it) ever receives. */
@@ -59,7 +60,13 @@ export function claudeChildEnv(i: ChildEnvInput): Record<string, string> {
   return env;
 }
 
-export type ArgvInput = { binary: string; modelId: string; systemPromptFile: string };
+export type ArgvInput = {
+  binary: string;
+  modelId: string;
+  systemPromptFile: string;
+  /** Tools or a JSON answer: adds `--json-schema` with one of sapi's fixed envelopes. */
+  envelope?: EnvelopeKind | null;
+};
 
 /**
  * The fixed command line (plan §9). `modelId` comes from config and is re-checked here against
@@ -72,7 +79,8 @@ export function claudeArgv(i: ArgvInput): string[] {
     throw new GatewayError("bad_request", "The configured model ID is not a valid Claude model ID.");
   }
   if (!i.systemPromptFile.startsWith("/")) throw new Error("system prompt file must be an absolute path");
-  return [
+  if (i.envelope && !Object.hasOwn(ENVELOPES, i.envelope)) throw new Error("unknown envelope");
+  const argv = [
     i.binary,
     "-p",
     "--output-format",
@@ -95,4 +103,7 @@ export function claudeArgv(i: ArgvInput): string[] {
     "--safe-mode",
     "--disable-slash-commands",
   ];
+  // A constant from sapi's source, never the caller's schema: argv stays free of client text.
+  if (i.envelope) argv.push("--json-schema", ENVELOPES[i.envelope]);
+  return argv;
 }

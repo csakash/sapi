@@ -12,7 +12,9 @@ import type { CanonicalEvent, CanonicalRequest, LimitWindow } from "../../canoni
 import { GatewayError } from "../../canonical.ts";
 import { versionInRange } from "../../config.ts";
 import { assertPrivateFile, ensurePrivateDir } from "../../paths.ts";
+import { envelopeKind, renderSystem } from "../../prompts/tools-v1.ts";
 import { renderPrompt } from "../../prompts/transcript-v1.ts";
+import { hasToolHistory, renderPromptV2 } from "../../prompts/transcript-v2.ts";
 import { log } from "../../redact.ts";
 import { type Launcher, resolved } from "../../sandbox/launchers.ts";
 import type { ProviderAdapter, Readiness } from "../types.ts";
@@ -220,9 +222,11 @@ export class ClaudeAdapter implements ProviderAdapter {
   private async *runOnce(req: CanonicalRequest, signal: AbortSignal): AsyncIterable<CanonicalEvent> {
     const work = this.newWorkDir();
     const systemFile = join(work, "system.txt");
-    writeFileSync(systemFile, req.system ?? "", { mode: 0o600 });
+    // Client text (system prompt, tools, schemas) goes into this file, never onto argv.
+    writeFileSync(systemFile, renderSystem(req), { mode: 0o600 });
     const home = this.makeHome(work);
-    const inner = claudeArgv({ binary: this.binaryPath!, modelId: req.model, systemPromptFile: systemFile });
+    const envelope = envelopeKind(req);
+    const inner = claudeArgv({ binary: this.binaryPath!, modelId: req.model, systemPromptFile: systemFile, envelope });
     const launched = this.o.launcher.wrap({
       argv: inner,
       env: this.baseEnv(home),
@@ -238,7 +242,7 @@ export class ClaudeAdapter implements ProviderAdapter {
       timeoutSec: Math.ceil(this.o.totalTimeoutMs / 1000),
     });
 
-    const prompt = renderPrompt(req.messages);
+    const prompt = hasToolHistory(req.messages) ? renderPromptV2(req.messages) : renderPrompt(req.messages);
     const child = Bun.spawn(launched.argv, {
       cwd: launched.cwd,
       env: launched.env,
@@ -267,7 +271,7 @@ export class ClaudeAdapter implements ProviderAdapter {
         stderrTail = (stderrTail + dec.decode(chunk, { stream: true })).slice(-STDERR_KEEP);
     })().catch(() => {});
 
-    const parser = new ClaudeStreamParser({ allowStructuredOutput: false });
+    const parser = new ClaudeStreamParser({ allowStructuredOutput: envelope !== null, envelope });
     try {
       const dec = new TextDecoder();
       let buf = "";

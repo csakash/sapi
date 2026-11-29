@@ -43,7 +43,25 @@ def messages_stream():
         return "".join(s.text_stream)
 
 
+def tool_use():
+    # sapi hands back the model's call; this program (the app) would run it.
+    r = client.messages.create(
+        model=CLAUDE,
+        max_tokens=256,
+        messages=[{"role": "user", "content": "What's the weather in Paris right now? Use the tool."}],
+        tools=[
+            {
+                "name": "get_weather",
+                "input_schema": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+            }
+        ],
+    )
+    use = next((b for b in r.content if b.type == "tool_use"), None)
+    return use and f"{use.name}({use.input})"
+
+
 print(f"anthropic (Python) {anthropic.__version__}")
 check(f"messages, {CLAUDE}", messages)
 check(f"messages streaming, {CLAUDE}", messages_stream)
+check(f"messages tool use, {CLAUDE}", tool_use)
 sys.exit(1 if failed else 0)

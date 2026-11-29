@@ -19,6 +19,7 @@ export const TEST_MODELS = {
   echo: { provider: "fake", model: "fake-echo-1" },
   slow: { provider: "fake", model: "fake-slow-1" },
   broken: { provider: "fake", model: "fake-error-1" },
+  tools: { provider: "fake", model: "fake-tools-1" },
   haiku: { provider: "claude-sub", model: "claude-haiku-5-5" },
 };
 

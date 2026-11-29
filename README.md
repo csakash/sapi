@@ -26,14 +26,17 @@ flowchart LR
 
 > **Status: early, pre-0.1.** It works from source on macOS, with Claude and ChatGPT, and it was
 > checked against real subscriptions. Linux support is built but hasn't been tried on a real Linux
-> machine yet. There's no Windows support and no download yet. For now SAPI handles **text only**:
-> tool calling, structured JSON output and images get a clear error.
+> machine yet. There's no Windows support and no download yet. SAPI handles text, tool calling and
+> structured JSON output; images and files get a clear error.
 
 ## What you get
 
 - **One subscription for all your AI apps.** SAPI speaks the OpenAI and Anthropic APIs, so it works
   with openai-python and openai-node, the Anthropic Python and TypeScript SDKs, LangChain, the
   Vercel AI SDK, curl, and any app that lets you change its OpenAI or Anthropic base URL.
+- **Tool calling and JSON output.** Apps declare tools and JSON schemas as they normally would, with
+  either subscription. SAPI never runs a tool: it hands the model's calls back to your app, after
+  checking each one against the schema your app declared.
 - **One key per app.** Each of your AI apps gets its own key, with optional daily budgets, rate
   limits and a choice of models, so you can see and control what each one does.
 - **A dashboard.** How close you are to Claude's usage limits (and when you'll hit them at your
@@ -206,12 +209,13 @@ issue.
 ## Status and roadmap
 
 - **Done:** Claude and ChatGPT as providers, the three API formats, guided setup and a background
-  service, budgets and kill switches, and the dashboard with limits and alerts.
-- **Next:** tool calling and structured JSON output, then published downloads.
+  service, budgets and kill switches, the dashboard with limits and alerts, and tool calling and
+  structured JSON output.
+- **Next:** published downloads (the 0.1 release).
 
 Notes from each phase, including what has and hasn't been verified:
 [0](docs/phase0-findings.md), [1](docs/phase1-notes.md), [2](docs/phase2-notes.md),
-[3](docs/phase3-notes.md) and [4](docs/phase4-notes.md). How each provider works:
+[3](docs/phase3-notes.md), [4](docs/phase4-notes.md) and [5](docs/phase5-notes.md). How each provider works:
 [Claude](docs/providers/claude-sub.md), [ChatGPT](docs/providers/chatgpt-sub.md).
 
 ## Contributing

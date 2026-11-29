@@ -15,6 +15,7 @@ import {
   type CanonicalRequest,
   GatewayError,
   newId,
+  type ToolCall,
   type Usage,
 } from "./canonical.ts";
 import type { Config, ModelTarget, ProviderId } from "./config.ts";
@@ -23,7 +24,9 @@ import { SSE_PING } from "./doors/common.ts";
 import type { Door, DoorMeta, ParsedRequest } from "./doors/types.ts";
 import { InFlightRegistry, matchingSwitch, pausedError, pausedSwitches, type SwitchTarget } from "./killswitch.ts";
 import { type RequestRecord, recordLimit, recordRequest } from "./meter.ts";
-import { TEMPLATE_VERSION } from "./prompts/transcript-v1.ts";
+import { OutputChecker } from "./output-check.ts";
+import { type GuardLog, guardOutput } from "./output-guard.ts";
+import { templateVersion } from "./prompts/index.ts";
 import type { ProviderAdapter } from "./providers/types.ts";
 import { log } from "./redact.ts";
 import { Scheduler } from "./scheduler.ts";
@@ -34,6 +37,8 @@ export type GatewayOptions = {
   adapters: Map<ProviderId, ProviderAdapter>;
   /** Poll interval for kill switches set from another process (ms). */
   switchPollMs?: number;
+  /** Tests: the output check's time budget per answer and its worker count. */
+  outputCheck?: { timeoutMs?: number; workers?: number };
 };
 
 const PING_EVERY_MS = 15_000;
@@ -47,9 +52,12 @@ export class Gateway {
   private authFailures = { count: 0, lastEventAt: 0 };
   private readonly requestListeners = new Set<(seq: number) => void>();
   private readonly switchListeners = new Set<(s: SwitchTarget[]) => void>();
+  /** Checks tool calls and JSON answers off the gateway's thread (OUT-1). */
+  readonly checker: OutputChecker;
 
   constructor(private readonly o: GatewayOptions) {
     const { cfg } = o;
+    this.checker = new OutputChecker(o.outputCheck?.timeoutMs, o.outputCheck?.workers);
     for (const [id] of o.adapters) {
       const cap =
         id === "claude-sub" ? cfg.claude.max_concurrency : id === "chatgpt-sub" ? cfg.chatgpt.max_concurrency : 8;
@@ -99,6 +107,7 @@ export class Gateway {
   stop(): void {
     if (this.poller) clearInterval(this.poller);
     this.inflight.abortAll(new GatewayError("provider_paused", "sapi is shutting down."));
+    this.checker.close();
   }
 
   /** Re-read the switches and stop any in-flight request they now cover. */
@@ -259,8 +268,16 @@ export class Gateway {
         stream: parsed.stream,
         ignoredParams: parsed.ignoredParams,
         ...(parsed.system !== undefined ? { system: parsed.system } : {}),
+        ...(parsed.tools?.length
+          ? {
+              tools: parsed.tools,
+              toolChoice: parsed.toolChoice!,
+              parallelToolCalls: parsed.parallelToolCalls !== false,
+            }
+          : {}),
+        ...(parsed.output ? { output: parsed.output } : {}),
       };
-      meter.templateVersion = TEMPLATE_VERSION;
+      meter.templateVersion = templateVersion(canonical);
     } catch (e) {
       const ge = asGatewayError(e);
       finishMeter({ status: "rejected", httpStatus: ge.status, errorKind: ge.kind });
@@ -290,6 +307,8 @@ export class Gateway {
     let finish: "stop" | "length" | "tool_calls" = "stop";
     let providerModel = canonical.model;
     let text = "";
+    const toolCalls: ToolCall[] = [];
+    const guardLog: GuardLog = { called: [] };
 
     const cleanup = () => {
       clearTimeout(totalTimer);
@@ -302,6 +321,15 @@ export class Gateway {
     const meterDone = (err?: GatewayError) => {
       const runMs = runStart ? performance.now() - runStart : 0;
       finishMeter({
+        ...(canonical.tools?.length || canonical.output
+          ? {
+              toolCallsJson: JSON.stringify({
+                declared: canonical.tools?.length ?? 0,
+                called: guardLog.called,
+                ...(canonical.output ? { output: canonical.output.type } : {}),
+              }),
+            }
+          : {}),
         status: err ? (err.kind === "client_closed" ? "aborted" : "error") : "ok",
         httpStatus: err ? err.status : 200,
         ...(err ? { errorKind: err.kind } : {}),
@@ -322,7 +350,7 @@ export class Gateway {
     };
     const observe = (ev: CanonicalEvent) => {
       if (ev.type === "start") providerModel = ev.providerModel;
-      if (ev.type === "text" && ttftMs === undefined) {
+      if ((ev.type === "text" || ev.type === "tool_call" || ev.type === "progress") && ttftMs === undefined) {
         ttftMs = performance.now() - t0;
         if (firstTokenTimer) clearTimeout(firstTokenTimer);
       }
@@ -348,15 +376,20 @@ export class Gateway {
         () => abort(new GatewayError("timeout", `No first token within ${limits.firstToken} s.`)),
         limits.firstToken * 1000,
       );
-      iterator = adapter.send(canonical, ac.signal)[Symbol.asyncIterator]();
-      // Hold the response until the first text (or the end), so early failures such as "not
+      // Every adapter's output goes through the output check before any door sees it (OUT-1).
+      iterator = guardOutput(canonical, adapter.send(canonical, ac.signal), this.checker, {
+        log: guardLog,
+        signal: ac.signal,
+      })[Symbol.asyncIterator]();
+      // Hold the response until the first output (or the end), so early failures such as "not
       // signed in" come back as proper HTTP errors instead of a broken stream.
       while (true) {
         const r = await iterator.next();
         if (r.done) break;
         observe(r.value);
         buffered.push(r.value);
-        if (r.value.type === "text" || r.value.type === "done") break;
+        const t = r.value.type;
+        if (t === "text" || t === "tool_call" || t === "progress" || t === "done") break;
       }
     } catch (e) {
       const ge = ac.signal.aborted && ac.signal.reason instanceof GatewayError ? ac.signal.reason : asGatewayError(e);
@@ -371,12 +404,16 @@ export class Gateway {
 
     if (!canonical.stream) {
       try {
-        for (const ev of buffered) if (ev.type === "text") text += ev.delta;
+        const take = (ev: CanonicalEvent) => {
+          if (ev.type === "text") text += ev.delta;
+          if (ev.type === "tool_call") toolCalls.push(ev.call);
+        };
+        for (const ev of buffered) take(ev);
         while (true) {
           const r = await iterator.next();
           if (r.done) break;
           observe(r.value);
-          if (r.value.type === "text") text += r.value.delta;
+          take(r.value);
         }
         if (ac.signal.aborted) throw ac.signal.reason;
       } catch (e) {
@@ -387,7 +424,11 @@ export class Gateway {
       }
       cleanup();
       meterDone();
-      return json(door.complete({ ...meta, model: providerModel }, text, finish, usage), 200, headers);
+      return json(
+        door.complete({ ...meta, model: providerModel }, parsed, { text, toolCalls, finish, usage }),
+        200,
+        headers,
+      );
     }
 
     // Streaming.

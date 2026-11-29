@@ -102,18 +102,18 @@ describe("openai-node", () => {
     expect(ids).toEqual(expect.arrayContaining(["echo", "slow", "haiku"]));
   });
 
-  test("tools are refused clearly until imitated tool calling lands", async () => {
+  test("hosted tools are refused clearly: sapi never runs tools", async () => {
     const r = await gw.post(
       "/v1/chat/completions",
       {
         model: "echo",
         messages: [{ role: "user", content: "x" }],
-        tools: [{ type: "function", function: { name: "f", parameters: {} } }],
+        tools: [{ type: "web_search" }],
       },
       bearer(key),
     );
     expect(r.status).toBe(400);
-    expect((await jsonOf(r)).error.message).toContain("Tool calling");
+    expect((await jsonOf(r)).error.message).toContain("Only function tools are supported");
   });
 });
 

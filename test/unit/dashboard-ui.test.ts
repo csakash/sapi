@@ -803,7 +803,7 @@ describe("sign-in, live feed and lookup helpers", () => {
   });
 
   test("error help covers every kind and ignores prototype keys", () => {
-    expect(Object.keys(ERROR_INFO).length).toBe(16);
+    expect(Object.keys(ERROR_INFO).length).toBe(17);
     for (const info of Object.values(ERROR_INFO)) {
       expect(info.message.length).toBeGreaterThan(10);
       expect(info.fix.length).toBeGreaterThan(10);

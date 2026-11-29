@@ -12,10 +12,10 @@ Secret storage: `src/secrets.ts`. Outbound calls: `src/egress-fetch.ts`.
 
 | Step | What | Where it goes |
 |---|---|---|
-| Request | the caller's messages, the system prompt as `instructions`, the pinned model ID from config | `POST https://api.openai.com/v1/responses` with `store: false` and `stream: true` |
-| Not sent | the caller's sapi key and headers, `user`, `metadata`, `temperature`, `top_p`, `max_output_tokens`, `previous_response_id`, any tool | dropped at the door and listed in `x-sapi-ignored-params`, or refused with a 400 |
+| Request | the caller's messages, the system prompt as `instructions`, the pinned model ID from config; with tools, the declared function tools (`name`, `description`, `parameters`, `strict`), `tool_choice` and `parallel_tool_calls`; with JSON output, `text.format`; earlier calls and results as `function_call` and `function_call_output` items | `POST https://api.openai.com/v1/responses` with `store: false` and `stream: true` |
+| Not sent | the caller's sapi key and headers, `user`, `metadata`, `temperature`, `top_p`, `max_output_tokens`, `previous_response_id`, any tool OpenAI would run itself (web search, file search, code interpreter, MCP, shell, …) and any extra key on a tool | dropped at the door and listed in `x-sapi-ignored-params`, or refused with a 400 |
 | Auth | `Authorization: Bearer <ChatGPT access token>`, `user-agent: sapi/<version>` | `api.openai.com` only |
-| Answer | text deltas and usage from the event stream; only `response.completed` (or `response.incomplete`) ends a call successfully | the caller, in its own API format |
+| Answer | text deltas, function calls (`response.output_item.done`) and usage from the event stream; only `response.completed` (or `response.incomplete`) ends a call successfully. Every call and JSON answer passes the output check first, and calls get sapi's own IDs (OpenAI's never reach the caller) | the caller, in its own API format |
 | Kept by sapi | one metadata row per request (no bodies), as for every provider | sapi's SQLite |
 | Kept by OpenAI | nothing from the request itself (`store: false`); the plan's own data controls apply | OpenAI |
 

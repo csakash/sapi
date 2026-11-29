@@ -3,23 +3,45 @@
  * internal format and the internal events back into the Responses JSON and named-SSE shapes.
  *
  * sapi is stateless: stored responses, conversations, background runs and stored prompts are
- * refused, so every request carries the whole conversation in `input`. Like the chat door, this
- * phase is text only: tools, structured output and non-text parts are refused with a 400, and
- * parameters the provider can't honour are dropped and listed in `x-sapi-ignored-params`, or
- * refused when `strict_params` is on. Error messages are fixed strings; caller text never
- * appears in them except a name passed through `safeName`.
+ * refused, so every request carries the whole conversation in `input`. Text, function tools
+ * (`tools`, `tool_choice` including `allowed_tools`, `parallel_tool_calls`), `function_call` and
+ * `function_call_output` items, and JSON output (`text.format`). sapi never runs a tool: tools
+ * the provider would run (web search, file search, code interpreter, MCP, shell, …), custom tools
+ * and non-text parts are refused with a 400. Parameters the provider can't honour are dropped and
+ * listed in `x-sapi-ignored-params`, or refused when `strict_params` is on. Error messages are
+ * fixed strings; caller text never appears in them except a name passed through `safeName`.
  */
 import { z } from "zod";
-import type { CanonicalEvent, CanonicalMessage, FinishReason, Usage } from "../canonical.ts";
+import type {
+  CanonicalEvent,
+  CanonicalMessage,
+  OutputSpec,
+  ToolCall,
+  ToolChoice,
+  ToolSpec,
+  Usage,
+} from "../canonical.ts";
 import { GatewayError } from "../canonical.ts";
 import { openAiError } from "./chat.ts";
-import { invalidRequest, safeName, sseEvent, unhandledParams, unsupported } from "./common.ts";
-import type { Door, DoorMeta, ParsedRequest, StreamWriter } from "./types.ts";
+import { invalidRequest, safeName, sseEvent, unhandledParams } from "./common.ts";
+import {
+  allowedSubset,
+  checkConversation,
+  callId as checkedCallId,
+  checkToolSet,
+  customToolError,
+  historyCall,
+  hostedToolError,
+  jsonSchemaOutput,
+  namedChoice,
+  toolSpec,
+} from "./tools.ts";
+import type { Answer, Door, DoorMeta, ParsedRequest, StreamWriter } from "./types.ts";
 
 const Part = z.looseObject({ type: z.string() });
 const Content = z.union([z.string(), z.array(Part)]);
 
-/** Any input item: only its type is checked here, so a tool or reasoning item gets a clear 400. */
+/** Any input item: only its type is checked here, so an unsupported item gets a clear 400. */
 const InputItem = z.looseObject({ type: z.string().optional() });
 
 /** A message item, checked once the item is known to be a message. */
@@ -29,6 +51,14 @@ const MessageItem = z.looseObject({
   content: Content,
 });
 
+const Tool = z.looseObject({
+  type: z.string(),
+  name: z.unknown().optional(),
+  description: z.unknown().optional(),
+  parameters: z.unknown().optional(),
+  strict: z.boolean().nullish(),
+});
+
 const ResponsesRequest = z.looseObject({
   model: z.string().min(1).max(200),
   input: z.union([z.string(), z.array(InputItem).max(2000)]),
@@ -36,7 +66,9 @@ const ResponsesRequest = z.looseObject({
   stream: z.boolean().optional(),
   previous_response_id: z.unknown().optional(),
   conversation: z.unknown().optional(),
-  tools: z.array(z.unknown()).nullish(),
+  tools: z.array(Tool).max(1000).nullish(),
+  tool_choice: z.unknown().optional(),
+  parallel_tool_calls: z.boolean().nullish(),
   text: z.looseObject({ format: z.looseObject({ type: z.string() }).nullish() }).nullish(),
   background: z.boolean().nullish(),
   prompt: z.unknown().optional(),
@@ -50,14 +82,16 @@ const HANDLED = new Set([
   "previous_response_id",
   "conversation",
   "tools",
+  "tool_choice",
+  "parallel_tool_calls",
   "background",
   "prompt",
 ]);
-/** `text` is handled when it only asks for plain text; anything more in it (verbosity) is listed. */
+/** `text` is handled when it only sets the format; anything more in it (verbosity) is listed. */
 const HANDLED_WITH_TEXT = new Set([...HANDLED, "text"]);
 
 const TEXT_PARTS = new Set(["input_text", "output_text"]);
-const TOOL_ITEMS = new Set(["function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output"]);
+const CUSTOM_ITEMS = new Set(["custom_tool_call", "custom_tool_call_output"]);
 
 const set = (v: unknown) => v !== undefined && v !== null;
 
@@ -87,6 +121,65 @@ function itemInvalid(i: number, error: z.ZodError): GatewayError {
   return invalidRequest(new z.ZodError(error.issues.map((issue) => ({ ...issue, path: ["input", i, ...issue.path] }))));
 }
 
+function parseTools(raw: z.infer<typeof Tool>[] | null | undefined): ToolSpec[] {
+  if (!raw) return [];
+  return checkToolSet(
+    raw.map((t, i) => {
+      const where = `tools[${i}]`;
+      if (t.type === "custom") throw customToolError(where);
+      if (t.type !== "function") throw hostedToolError(t.type, where);
+      // The Responses API treats a function tool as strict unless it says otherwise.
+      return toolSpec(
+        { name: t.name, description: t.description, parameters: t.parameters, strict: t.strict ?? true },
+        where,
+      );
+    }),
+  );
+}
+
+function parseChoice(raw: unknown, tools: ToolSpec[]): { tools: ToolSpec[]; choice: ToolChoice } {
+  const param = "tool_choice";
+  if (raw === undefined || raw === null) return { tools, choice: { type: tools.length ? "auto" : "none" } };
+  if (raw === "none" || raw === "auto" || raw === "required") {
+    if (raw === "required" && tools.length === 0)
+      throw new GatewayError("bad_request", 'tool_choice "required" needs at least one tool.', { param });
+    return { tools, choice: { type: raw } };
+  }
+  const c = z.looseObject({ type: z.string() }).safeParse(raw);
+  if (!c.success)
+    throw new GatewayError("bad_request", "Invalid request: tool_choice isn't a valid choice.", { param });
+  const obj = raw as Record<string, unknown>;
+  if (c.data.type === "function") return { tools, choice: namedChoice(tools, obj.name, param) };
+  if (c.data.type === "allowed_tools") {
+    const a = z
+      .looseObject({
+        mode: z.enum(["auto", "required"]),
+        tools: z.array(z.looseObject({ type: z.string(), name: z.unknown().optional() })).max(1000),
+      })
+      .safeParse(raw);
+    if (!a.success) throw new GatewayError("bad_request", "Invalid request: tool_choice (allowed_tools).", { param });
+    for (const t of a.data.tools) if (t.type !== "function") throw hostedToolError(t.type, param);
+    return {
+      tools: allowedSubset(
+        tools,
+        a.data.tools.map((t) => t.name),
+        param,
+      ),
+      choice: { type: a.data.mode },
+    };
+  }
+  if (c.data.type === "custom") throw customToolError(param);
+  throw hostedToolError(c.data.type, param);
+}
+
+function parseFormat(text: z.infer<typeof ResponsesRequest>["text"]): OutputSpec | undefined {
+  const f = text?.format;
+  if (!f || f.type === "text") return undefined;
+  if (f.type === "json_object") return { type: "json_object" };
+  if (f.type === "json_schema") return jsonSchemaOutput(f as Record<string, unknown>, "text.format");
+  throw new GatewayError("bad_request", `text.format "${safeName(f.type)}" isn't supported.`, { param: "text" });
+}
+
 export function parseResponsesRequest(body: unknown, strictParams: boolean): ParsedRequest {
   const r = ResponsesRequest.safeParse(body);
   if (!r.success) throw invalidRequest(r.error);
@@ -106,8 +199,8 @@ export function parseResponsesRequest(body: unknown, strictParams: boolean): Par
       param: "background",
     });
   }
-  if (req.tools && req.tools.length > 0) throw unsupported("Tool calling", "tools");
-  if (req.text?.format && req.text.format.type !== "text") throw unsupported("Structured output (text.format)", "text");
+  const { tools, choice } = parseChoice(req.tool_choice, parseTools(req.tools));
+  const output = parseFormat(req.text);
 
   const text = req.text;
   const textIsPlain = !text || Object.entries(text).every(([k, v]) => k === "format" || !set(v));
@@ -122,15 +215,44 @@ export function parseResponsesRequest(body: unknown, strictParams: boolean): Par
     req.input.forEach((item, i) => {
       const where = `input[${i}]`;
       const type = item.type ?? "message";
-      if (TOOL_ITEMS.has(type)) {
-        throw new GatewayError("bad_request", "Tool messages aren't supported by sapi yet (planned).", {
-          param: where,
+      const raw = item as Record<string, unknown>;
+      if (CUSTOM_ITEMS.has(type)) throw customToolError(where);
+      if (type === "item_reference") {
+        throw new GatewayError(
+          "bad_request",
+          "sapi is stateless: send the items themselves, not item_reference (set store: false in the client).",
+          { param: where },
+        );
+      }
+      if (type === "function_call") {
+        const call = historyCall(raw.call_id, raw.name, raw.arguments, where);
+        const last = messages[messages.length - 1];
+        if (last?.role === "assistant") last.toolCalls = [...(last.toolCalls ?? []), call];
+        else messages.push({ role: "assistant", text: "", toolCalls: [call] });
+        return;
+      }
+      if (type === "function_call_output") {
+        const out = raw.output;
+        const resultText =
+          typeof out === "string"
+            ? out
+            : Array.isArray(out)
+              ? textOf(out as z.infer<typeof Content>, `${where}.output`)
+              : null;
+        if (resultText === null)
+          throw new GatewayError("bad_request", `Invalid request: ${where}.output: expected text.`, { param: where });
+        messages.push({
+          role: "tool",
+          callId: checkedCallId(raw.call_id, `${where}.call_id`),
+          name: "",
+          text: resultText,
         });
+        return;
       }
       if (type !== "message") {
         throw new GatewayError(
           "bad_request",
-          `Only message items are supported in input (${where} is a "${safeName(type)}" item).`,
+          `Only message and function call items are supported in input (${where} is a "${safeName(type)}" item).`,
           { param: where },
         );
       }
@@ -143,9 +265,7 @@ export function parseResponsesRequest(body: unknown, strictParams: boolean): Par
   }
   if (messages.length === 0)
     throw new GatewayError("bad_request", "At least one user message is required.", { param: "input" });
-  if (messages[messages.length - 1]!.role !== "user") {
-    throw new GatewayError("bad_request", "The last message must be from the user.", { param: "input" });
-  }
+  checkConversation(messages, "input");
   const out: ParsedRequest = {
     alias: req.model,
     messages,
@@ -153,6 +273,12 @@ export function parseResponsesRequest(body: unknown, strictParams: boolean): Par
     ignoredParams: unknownOrIgnored,
   };
   if (systemParts.length) out.system = systemParts.join("\n\n");
+  if (tools.length) {
+    out.tools = tools;
+    out.toolChoice = choice;
+    out.parallelToolCalls = req.parallel_tool_calls !== false;
+  }
+  if (output) out.output = output;
   return out;
 }
 
@@ -180,20 +306,63 @@ function usageJson(u: Usage | undefined) {
 
 const textPart = (text: string) => ({ type: "output_text", text, annotations: [] });
 
-const messageItem = (meta: ResponsesMeta, status: "in_progress" | "completed", content: unknown[]) => ({
+const messageItem = (id: string, status: "in_progress" | "completed", content: unknown[]) => ({
   type: "message",
-  id: meta.msgId,
+  id,
   status,
   role: "assistant",
   content,
 });
+
+/** The item ID of a function call: `fc_` and the call ID's random part. */
+const callItemId = (c: ToolCall) => `fc_${c.id.replace(/^call_/, "")}`;
+
+const callItem = (c: ToolCall, status: "in_progress" | "completed") => ({
+  type: "function_call",
+  id: callItemId(c),
+  call_id: c.id,
+  name: c.name,
+  arguments: status === "completed" ? c.arguments : "",
+  status,
+});
+
+/** The request's own settings, echoed back in the response as the API does. */
+function settings(parsed: ParsedRequest | undefined) {
+  const choice = parsed?.toolChoice;
+  return {
+    // Tools off: false, as before Phase 5; with tools, what the request asked for.
+    parallel_tool_calls: parsed?.tools?.length ? parsed.parallelToolCalls !== false : false,
+    tool_choice: !choice ? "auto" : choice.type === "tool" ? { type: "function", name: choice.name } : choice.type,
+    tools: (parsed?.tools ?? []).map((t) => ({
+      type: "function",
+      name: t.name,
+      description: t.description ?? null,
+      parameters: t.parameters,
+      strict: t.strict,
+    })),
+    text: {
+      format:
+        parsed?.output?.type === "json_schema"
+          ? {
+              type: "json_schema",
+              name: parsed.output.name,
+              schema: parsed.output.schema,
+              strict: parsed.output.strict,
+              ...(parsed.output.description ? { description: parsed.output.description } : {}),
+            }
+          : { type: parsed?.output?.type ?? "text" },
+    },
+  };
+}
 
 function responseJson(
   meta: ResponsesMeta,
   status: Status,
   output: unknown[],
   usage: ReturnType<typeof usageJson> | null,
+  parsed: ParsedRequest | undefined,
 ) {
+  const s = settings(parsed);
   return {
     id: meta.id,
     object: "response",
@@ -204,72 +373,129 @@ function responseJson(
     instructions: null,
     model: meta.model,
     output,
-    parallel_tool_calls: false,
-    tool_choice: "auto",
-    tools: [],
+    parallel_tool_calls: s.parallel_tool_calls,
+    tool_choice: s.tool_choice,
+    tools: s.tools,
     store: false,
     temperature: null,
     top_p: null,
-    text: { format: { type: "text" } },
+    text: s.text,
     metadata: {},
     usage,
   };
 }
 
 /** The finished response (the non-streamed body and the last streamed event). */
-export function responseObject(meta: ResponsesMeta, text: string, finish: FinishReason, usage: Usage | undefined) {
-  const status: Status = finish === "length" ? "incomplete" : "completed";
-  return responseJson(meta, status, [messageItem(meta, "completed", [textPart(text)])], usageJson(usage));
+export function responseObject(meta: ResponsesMeta, answer: Answer, parsed?: ParsedRequest) {
+  const status: Status = answer.finish === "length" ? "incomplete" : "completed";
+  const output: unknown[] = [];
+  if (answer.text || answer.toolCalls.length === 0)
+    output.push(messageItem(meta.msgId, "completed", [textPart(answer.text)]));
+  for (const c of answer.toolCalls) output.push(callItem(c, "completed"));
+  return responseJson(meta, status, output, usageJson(answer.usage), parsed);
 }
 
 /** Turns internal events into the Responses API's named SSE events for one streamed response. */
 export class ResponsesStreamWriter implements StreamWriter {
   private seq = 0;
   private started = false;
-  private opened = false;
   private finished = false;
-  private text = "";
+  private readonly items: unknown[] = [];
+  private open: { id: string; index: number; text: string } | null = null;
+  private messages = 0;
   private usage: Usage | undefined;
 
-  constructor(private readonly meta: ResponsesMeta) {}
+  constructor(
+    private readonly meta: ResponsesMeta,
+    private readonly parsed?: ParsedRequest,
+  ) {}
 
   private event(type: string, fields: Record<string, unknown>): Uint8Array {
     return sseEvent(type, { type, sequence_number: this.seq++, ...fields });
   }
 
+  private openMessage(out: Uint8Array[]): void {
+    if (this.open) return;
+    const id = this.messages === 0 ? this.meta.msgId : `${this.meta.msgId}_${this.messages}`;
+    this.messages++;
+    this.open = { id, index: this.items.length, text: "" };
+    this.items.push(null);
+    out.push(
+      this.event("response.output_item.added", {
+        output_index: this.open.index,
+        item: messageItem(id, "in_progress", []),
+      }),
+      this.event("response.content_part.added", {
+        item_id: id,
+        output_index: this.open.index,
+        content_index: 0,
+        part: textPart(""),
+      }),
+    );
+  }
+
+  private closeMessage(out: Uint8Array[]): void {
+    const o = this.open;
+    if (!o) return;
+    const ids = { item_id: o.id, output_index: o.index, content_index: 0 };
+    const part = textPart(o.text);
+    const item = messageItem(o.id, "completed", [part]);
+    this.items[o.index] = item;
+    out.push(
+      this.event("response.output_text.done", { ...ids, text: o.text, logprobs: [] }),
+      this.event("response.content_part.done", { ...ids, part }),
+      this.event("response.output_item.done", { output_index: o.index, item }),
+    );
+    this.open = null;
+  }
+
   frames(ev: CanonicalEvent): Uint8Array[] {
     const out: Uint8Array[] = [];
     if (this.finished) return out;
-    // A start that never came is sent before the first text, so clients always see the lifecycle.
-    if (!this.started && (ev.type === "start" || ev.type === "text" || ev.type === "done")) {
+    // A start that never came is sent before the first output, so clients always see the lifecycle.
+    if (!this.started && (ev.type === "start" || ev.type === "text" || ev.type === "tool_call" || ev.type === "done")) {
       this.started = true;
-      const response = responseJson(this.meta, "in_progress", [], null);
+      const response = responseJson(this.meta, "in_progress", [], null, this.parsed);
       out.push(this.event("response.created", { response }), this.event("response.in_progress", { response }));
     }
-    const ids = { item_id: this.meta.msgId, output_index: 0, content_index: 0 };
-    if (!this.opened && (ev.type === "text" || ev.type === "done")) {
-      this.opened = true;
+    if (ev.type === "text") {
+      this.openMessage(out);
+      const o = this.open!;
+      o.text += ev.delta;
       out.push(
-        this.event("response.output_item.added", { output_index: 0, item: messageItem(this.meta, "in_progress", []) }),
-        this.event("response.content_part.added", { ...ids, part: textPart("") }),
+        this.event("response.output_text.delta", {
+          item_id: o.id,
+          output_index: o.index,
+          content_index: 0,
+          delta: ev.delta,
+          logprobs: [],
+        }),
       );
     }
-    if (ev.type === "text") {
-      this.text += ev.delta;
-      out.push(this.event("response.output_text.delta", { ...ids, delta: ev.delta, logprobs: [] }));
+    // A call is sent whole, once it has passed the output check.
+    if (ev.type === "tool_call") {
+      this.closeMessage(out);
+      const c = ev.call;
+      const index = this.items.length;
+      const item = callItem(c, "completed");
+      this.items.push(item);
+      const ids = { item_id: callItemId(c), output_index: index };
+      out.push(
+        this.event("response.output_item.added", { output_index: index, item: callItem(c, "in_progress") }),
+        this.event("response.function_call_arguments.delta", { ...ids, delta: c.arguments }),
+        this.event("response.function_call_arguments.done", { ...ids, name: c.name, arguments: c.arguments }),
+        this.event("response.output_item.done", { output_index: index, item }),
+      );
     }
     if (ev.type === "usage") this.usage = ev.usage;
     if (ev.type === "done") {
       this.finished = true;
-      const part = textPart(this.text);
-      const response = responseObject(this.meta, this.text, ev.finish, this.usage);
-      out.push(
-        this.event("response.output_text.done", { ...ids, text: this.text, logprobs: [] }),
-        this.event("response.content_part.done", { ...ids, part }),
-        this.event("response.output_item.done", { output_index: 0, item: messageItem(this.meta, "completed", [part]) }),
-        // The API ends a truncated response with `response.incomplete`, everything else with `response.completed`.
-        this.event(response.status === "incomplete" ? "response.incomplete" : "response.completed", { response }),
-      );
+      if (this.items.length === 0) this.openMessage(out);
+      this.closeMessage(out);
+      const status: Status = ev.finish === "length" ? "incomplete" : "completed";
+      const response = responseJson(this.meta, status, this.items, usageJson(this.usage), this.parsed);
+      // The API ends a truncated response with `response.incomplete`, everything else with `response.completed`.
+      out.push(this.event(status === "incomplete" ? "response.incomplete" : "response.completed", { response }));
     }
     return out;
   }
@@ -292,7 +518,7 @@ export class ResponsesStreamWriter implements StreamWriter {
 export const responsesDoor: Door = {
   name: "responses",
   parse: parseResponsesRequest,
-  complete: (meta, text, finish, usage) => responseObject(responsesMeta(meta), text, finish, usage),
-  stream: (meta) => new ResponsesStreamWriter(responsesMeta(meta)),
+  complete: (meta, parsed, answer) => responseObject(responsesMeta(meta), answer, parsed),
+  stream: (meta, parsed) => new ResponsesStreamWriter(responsesMeta(meta), parsed),
   errorBody: openAiError,
 };

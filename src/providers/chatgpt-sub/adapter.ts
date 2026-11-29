@@ -15,8 +15,16 @@
  * are fixed strings; OpenAI's own text is never passed through.
  */
 import { z } from "zod";
-import type { CanonicalEvent, CanonicalRequest, LimitWindow, Usage } from "../../canonical.ts";
+import type {
+  CanonicalEvent,
+  CanonicalMessage,
+  CanonicalRequest,
+  LimitWindow,
+  ToolChoice,
+  Usage,
+} from "../../canonical.ts";
 import { GatewayError } from "../../canonical.ts";
+import { wantsJson } from "../../doors/tools.ts";
 import type { EgressFetch } from "../../egress-fetch.ts";
 import { VERSION } from "../../version.ts";
 import type { ProviderAdapter, Readiness } from "../types.ts";
@@ -36,17 +44,70 @@ export type ChatGptAdapterOptions = {
   onEvent?: (kind: string, detail: Record<string, unknown>) => void;
 };
 
-/** The exact body sent upstream. Exported so tests can pin it down. */
+/** The fixed mark on a tool result the app reported as failed. */
+export const TOOL_ERROR_PREFIX = "Error: ";
+
+/** One internal message as Responses input items (tool history as function call items). */
+function inputItems(m: CanonicalMessage): Array<Record<string, unknown>> {
+  // The Responses API has no error flag on a result, so a failed one (Anthropic's `is_error`) is
+  // marked in words, as the Claude transcript marks it with error="true".
+  if (m.role === "tool")
+    return [
+      { type: "function_call_output", call_id: m.callId, output: m.isError ? `${TOOL_ERROR_PREFIX}${m.text}` : m.text },
+    ];
+  if (m.role === "assistant" && m.toolCalls?.length) {
+    return [
+      ...(m.text ? [{ type: "message", role: "assistant", content: m.text }] : []),
+      ...m.toolCalls.map((c) => ({ type: "function_call", call_id: c.id, name: c.name, arguments: c.arguments })),
+    ];
+  }
+  return [{ type: "message", role: m.role, content: m.text }];
+}
+
+const upstreamChoice = (c: ToolChoice | undefined) =>
+  !c ? "auto" : c.type === "tool" ? { type: "function", name: c.name } : c.type;
+
+/**
+ * The exact body sent upstream. Exported so tests can pin it down. Tools are always function
+ * tools that passed the door's checks: sapi never asks OpenAI to run a tool itself.
+ */
 export function responsesBody(req: CanonicalRequest): Record<string, unknown> {
   if (!chatgptManifest.modelIdPattern.test(req.model))
     throw new GatewayError("bad_request", "The configured ChatGPT model ID isn't valid.");
-  return {
+  const body: Record<string, unknown> = {
     model: req.model,
     ...(req.system ? { instructions: req.system } : {}),
-    input: req.messages.map((m) => ({ type: "message", role: m.role, content: m.text })),
-    store: false,
-    stream: true,
+    input: req.messages.flatMap(inputItems),
   };
+  if (req.tools?.length) {
+    body.tools = req.tools.map((t) => ({
+      type: "function",
+      name: t.name,
+      ...(t.description ? { description: t.description } : {}),
+      parameters: t.parameters,
+      strict: t.strict,
+    }));
+    body.tool_choice = upstreamChoice(req.toolChoice);
+    body.parallel_tool_calls = req.parallelToolCalls !== false;
+  }
+  if (wantsJson(req) && req.output) {
+    const o = req.output;
+    body.text = {
+      format:
+        o.type === "json_schema"
+          ? {
+              type: "json_schema",
+              name: o.name,
+              schema: o.schema,
+              strict: o.strict,
+              ...(o.description ? { description: o.description } : {}),
+            }
+          : { type: "json_object" },
+    };
+  }
+  body.store = false;
+  body.stream = true;
+  return body;
 }
 
 const UsageSchema = z.looseObject({
@@ -57,8 +118,16 @@ const UsageSchema = z.looseObject({
 });
 const ErrorObj = z.looseObject({ code: z.string().nullish(), param: z.string().nullish() }).nullish();
 
+const OutputItem = z.looseObject({
+  type: z.string().max(100),
+  name: z.string().max(200).optional(),
+  arguments: z.string().optional(),
+});
+
 const StreamEvent = z.discriminatedUnion("type", [
   z.looseObject({ type: z.literal("response.output_text.delta"), delta: z.string() }),
+  z.looseObject({ type: z.literal("response.output_item.added"), item: OutputItem }),
+  z.looseObject({ type: z.literal("response.output_item.done"), item: OutputItem }),
   z.looseObject({
     type: z.literal("response.completed"),
     response: z.looseObject({ model: z.string().optional(), usage: UsageSchema.nullish() }),
@@ -273,6 +342,16 @@ export class ChatGptAdapter implements ProviderAdapter {
       const e = ev.data;
       if (e.type === "response.output_text.delta") {
         if (e.delta) yield { type: "text", delta: e.delta };
+      } else if (e.type === "response.output_item.added") {
+        // A call's arguments stream in pieces; the call is passed on only when it is done.
+        if (e.item.type === "function_call") yield { type: "progress" };
+      } else if (e.type === "response.output_item.done") {
+        if (e.item.type === "function_call") {
+          if (typeof e.item.name !== "string" || typeof e.item.arguments !== "string")
+            throw new GatewayError("upstream_error", "ChatGPT sent a tool call sapi doesn't understand.");
+          // Unchecked here; the output check validates it and gives it sapi's own ID.
+          yield { type: "tool_call", call: { id: "pending", name: e.item.name, arguments: e.item.arguments } };
+        }
       } else if (e.type === "response.completed") {
         const u = toUsage(e.response.usage);
         if (u) yield { type: "usage", usage: u };

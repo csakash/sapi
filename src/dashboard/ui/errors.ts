@@ -82,6 +82,11 @@ export const ERROR_INFO: Record<ErrorKind, ErrorInfo> = {
     message: "The provider failed, or sent back something sapi couldn't use.",
     fix: "Run `sapi doctor`. Retry if it was a one-off.",
   },
+  invalid_output: {
+    ...S,
+    message: "The model's tool call or JSON answer didn't match the schema the app declared, so sapi refused it.",
+    fix: "Retry. If it keeps happening, simplify the schema or check what the conversation feeds the model.",
+  },
   timeout: {
     ...S,
     message: "No reply within the time limit.",

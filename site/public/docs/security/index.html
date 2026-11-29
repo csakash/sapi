@@ -58,7 +58,8 @@
 <h2 id="protections">Built-in protections</h2>
 <ul>
   <li><strong>Only your computer can reach it.</strong> SAPI listens on <code>127.0.0.1</code>, every request needs a key, and web pages are refused.</li>
-  <li><strong>Claude runs in a sandbox:</strong> an empty working folder, a minimal environment, no tools and no plugins.</li>
+  <li><strong>Claude runs in a sandbox:</strong> an empty working folder, a minimal environment, no tools and no plugins. For tool calling it gets only the <code>claude</code> tool's own answer form, which can't do anything.</li>
+  <li><strong>SAPI never runs a tool.</strong> Tool calls go back to your app, which decides whether to run them. Every call is checked against the schema your app declared before it's returned, and tool results from your app are treated as data, not instructions.</li>
   <li><strong>Outgoing connections are limited</strong> to each provider's own servers. Anything else is refused and raises an alert.</li>
   <li><strong>The dashboard</strong> uses a one-time sign-in link and a strict page policy, and shows request data as plain text only.</li>
   <li><strong>No telemetry.</strong> SAPI never phones home, and this website has no analytics.</li>

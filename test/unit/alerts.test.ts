@@ -66,6 +66,15 @@ test("kill switch use → warning, naming what and from where", () => {
   expect(a!.text).toContain("Client agent-one was paused from the dashboard");
 });
 
+test("invalid model output → serious, per client and provider per hour, with no output in it", () => {
+  for (let i = 0; i < 2; i++)
+    req({ status: "error", httpStatus: 502, errorKind: "invalid_output", provider: "chatgpt-sub" });
+  const [a] = only("invalid_output");
+  expect(a).toMatchObject({ severity: "serious", title: "Invalid model output", count: 2 });
+  expect(a!.text).toContain("2 answers from ChatGPT to agent-one failed sapi's output check");
+  expect(a!.text).toContain("instructions hidden in its input");
+});
+
 test("a budget halt → warning, grouped per client per hour", () => {
   for (let i = 0; i < 3; i++) req({ status: "rejected", httpStatus: 429, errorKind: "client_budget_exceeded" });
   const [a] = only("budget_halt");
