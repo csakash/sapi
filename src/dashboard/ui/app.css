@@ -1558,54 +1558,34 @@ pre.code {
   flex-basis: 100%;
 }
 
-/* sign-in: the painted sky from the landing page, drawn with gradients only */
-body:has(.signin) {
-  background:
-    radial-gradient(circle at 7% 90%, #f9c79a 0 62px, transparent 63px),
-    radial-gradient(circle at 13% 88%, #f9c79a 0 54px, transparent 55px),
-    radial-gradient(circle at 3% 100%, #f2a7cb 0 110px, transparent 111px),
-    radial-gradient(circle at 9% 95%, #f2a7cb 0 130px, transparent 131px),
-    radial-gradient(circle at 16% 98%, #f2a7cb 0 115px, transparent 116px),
-    radial-gradient(circle at 22% 102%, #f2a7cb 0 90px, transparent 91px),
-    radial-gradient(circle at 12% 104%, #e58bb7 0 140px, transparent 141px),
-    radial-gradient(circle at 83% 88%, #f9c79a 0 70px, transparent 71px),
-    radial-gradient(circle at 90% 86%, #f9c79a 0 60px, transparent 61px),
-    radial-gradient(circle at 78% 101%, #f2a7cb 0 100px, transparent 101px),
-    radial-gradient(circle at 85% 95%, #f2a7cb 0 140px, transparent 141px),
-    radial-gradient(circle at 92% 97%, #f2a7cb 0 125px, transparent 126px),
-    radial-gradient(circle at 99% 101%, #f2a7cb 0 110px, transparent 111px),
-    radial-gradient(circle at 88% 104%, #e58bb7 0 150px, transparent 151px),
-    radial-gradient(circle at 80% 16%, rgba(247, 195, 218, 0.9) 0 26px, transparent 27px),
-    radial-gradient(circle at 83% 13%, rgba(247, 195, 218, 0.9) 0 34px, transparent 35px),
-    radial-gradient(circle at 86% 16%, rgba(247, 195, 218, 0.9) 0 25px, transparent 26px),
-    radial-gradient(circle at 14% 20%, rgba(247, 195, 218, 0.85) 0 20px, transparent 21px),
-    radial-gradient(circle at 16.5% 18%, rgba(247, 195, 218, 0.85) 0 27px, transparent 28px),
-    radial-gradient(circle at 19% 20%, rgba(247, 195, 218, 0.85) 0 20px, transparent 21px),
-    linear-gradient(180deg, #0f6fae 0%, #1a7dbe 40%, #4ca8de 70%, #a6d3ee 100%);
-  background-attachment: fixed;
-}
-body:has(.signin) .top {
-  background: transparent;
-  border-bottom: 0;
-  color: #ffffff;
-}
+/* sign-in: one white card on the page's own paper, the first step in a pastel panel */
 .signin {
   max-width: 500px;
-  margin: 12vh auto 0;
-  padding: 30px 32px;
-  border: 0;
+  margin: 10vh auto 0;
+  padding: 30px 32px 26px;
   border-radius: 26px;
-  box-shadow: 0 30px 70px rgba(10, 40, 80, 0.28);
+  box-shadow:
+    0 1px 2px rgba(29, 26, 22, 0.04),
+    0 18px 50px rgba(29, 26, 22, 0.08);
 }
 .signin h2 {
-  margin: 0 0 8px;
+  margin: 0 0 16px;
   font-family: var(--serif);
   font-size: 28px;
   font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 .signin p {
   margin: 8px 0;
   color: var(--ink-2);
+}
+.signin h2 + p {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--pink);
+  color: var(--ink);
 }
 .signin p.muted {
   color: var(--muted);
@@ -1617,6 +1597,27 @@ body:has(.signin) .top {
   background: var(--surface-3);
   border-radius: 6px;
   padding: 1px 6px;
+}
+.signin h2 + p code {
+  background: rgba(255, 255, 255, 0.78);
+}
+.signin .actions .btn {
+  min-height: 42px;
+  padding: 0 22px;
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .signin {
+    margin-top: 4vh;
+    padding: 24px 20px 20px;
+    border-radius: 22px;
+  }
+  .signin h2 {
+    font-size: 24px;
+  }
+  .signin .actions .btn {
+    flex: 1;
+  }
 }
 
 /* Last, and more specific than any single class, so `hidden` always wins over a display rule. */
