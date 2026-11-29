@@ -2,6 +2,14 @@
 import { readFileSync } from "node:fs";
 
 export const PROMPT = "Reply with just the word OK.";
+// Tool calling: the program plays the app. sapi only hands back the model's call; it never runs it.
+export const TOOL_PROMPT = "What's the weather in Paris right now? Use the tool.";
+export const WEATHER_SCHEMA = {
+  type: "object",
+  properties: { city: { type: "string", description: "City name" } },
+  required: ["city"],
+  additionalProperties: false,
+};
 export const CLAUDE = process.env.SAPI_CLAUDE_MODEL ?? "haiku";
 // Empty skips the ChatGPT checks (for a gateway without ChatGPT set up).
 export const CHATGPT = process.env.SAPI_CHATGPT_MODEL ?? "gpt";

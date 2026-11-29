@@ -13,7 +13,7 @@ export const chatgptManifest: ProviderManifest = {
   egressHosts: ["api.openai.com", "auth.openai.com"],
   // Model IDs go into a JSON body, never argv; the pattern still keeps config text plain.
   modelIdPattern: /^[a-z0-9][a-z0-9.-]{1,63}$/,
-  supports: { tools: "none", jsonSchema: false, vision: false, params: [] },
+  supports: { tools: "native", jsonSchema: true, vision: false, params: [] },
   limitModel: "windows",
   bom: { component: "OpenAI Responses API via Sign in with ChatGPT" },
 };

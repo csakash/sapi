@@ -23,6 +23,7 @@ it before 0.1. It describes the design in the build plan; the code arrives from 
 | Another local user or process | Call the API, read secrets or logs | Client keys, admin token, `0600` files, `umask 077`, encrypted secrets, optional Unix socket |
 | A client app with a valid key | Exceed its share, read other clients' data, inject CLI flags, forge conversation turns | Scopes, budgets, rate limits, per-client isolation, model names only from config, argv-only spawning, escaped transcript tags |
 | Hostile prompt content | Hijack the Claude child to act or leak data | No tools, no MCP, empty environment and working directory, egress allowlist, OS sandbox. The model can be fully hijacked and still has nothing to act with |
+| Hostile tool results or schemas (Phase 5) | Make the model call tools it wasn't given, or with arguments the app doesn't expect; stall sapi with a schema's regular expression; put client text on the command line | sapi runs no tools; every call and JSON answer is checked against the caller's schema before it is returned (502 otherwise); tool results are escaped and marked as data; schemas are checked off the gateway's thread with a time limit; schemas and tools go in the system-prompt file, never argv |
 | Request data shown on the dashboard | Stored XSS through client names, user agents or errors | Text-only rendering, strict CSP |
 | A compromised dependency or release | Ship malicious code to users | Few dependencies, hashed lockfile, minimum package age, signed releases with provenance and an SBOM |
 | A stolen laptop or VM disk | Read tokens and keys | OS secret store or machine-bound encryption; key hashes only; no request bodies by default |
@@ -34,7 +35,11 @@ it before 0.1. It describes the design in the build plan; the code arrives from 
 1. **Network → sapi:** only loopback by default. Everything that arrives is untrusted, even from
    localhost.
 2. **sapi → Claude child process:** the child gets the prompt and nothing else (no secrets, no files,
-   no tools). Its only network route is sapi's egress proxy.
+   no tools; for tool and JSON requests, only the CLI's output-only `StructuredOutput`). Its only
+   network route is sapi's egress proxy.
+5. **Model → client app (Phase 5):** tool calls and JSON answers are model output aimed at the app's
+   own code. sapi checks them against the app's schema and gives each call its own ID; the app
+   decides whether to run a call and asks its user when it should (sapi takes no actions).
 3. **sapi → providers:** outbound only to hosts listed in each provider's manifest, after checking
    that the address isn't private, link-local or a metadata service.
 4. **sapi → dashboard browser:** request-derived text is data, rendered as text.
@@ -46,6 +51,8 @@ it before 0.1. It describes the design in the build plan; the code arrives from 
 | A website drives the user's subscription | Host and Origin checks, plus a key it doesn't have |
 | Prompt content makes the Claude child read `~/.ssh` and send it out | No tools; the sandbox denies the read; the egress proxy denies the host |
 | A client turns a model name into `--dangerously-…` | Model names must match configured aliases; spawning uses argv arrays |
+| Injected text makes the model call a tool the app never offered (`Bash`, `send_email`) | The output check refuses any call to an undeclared tool with 502, and the Claude CLI has no such tool to run; an "Invalid model output" alert fires |
+| A client schema with a catastrophic regex stalls every request and the kill switches | Output checks run in a worker thread that is stopped after 2 s (and Bun's regex engine itself gives up after about 0.3 s per match) |
 | A leaked client key | Scoped to that client, rate-limited, budgeted, revocable instantly; fingerprint-change alert |
 | sapi exposed on a network by mistake | Non-loopback refused without TLS and an explicit flag; dashboard never leaves loopback |
 

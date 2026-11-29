@@ -79,10 +79,30 @@ console.log(text);</code></pre>
   <li><strong>Model:</strong> a SAPI model name, such as <code>sonnet</code> (see <a href="/docs/models/">Models and endpoints</a>)</li>
 </ul>
 
+<h2 id="tools">Tool calling and JSON output</h2>
+<p>Declare tools and ask for JSON the way your SDK already does: <code>tools</code> and <code>tool_choice</code>, <code>response_format</code> or <code>text.format</code> for OpenAI, <code>tools</code> and <code>output_config</code> for Anthropic. It works with both subscriptions, through all three APIs, streamed or not.</p>
+<pre><code>const tools = [{ type: "function", function: {
+  name: "get_weather",
+  parameters: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },
+} }];
+const messages = [{ role: "user", content: "Weather in Paris?" }];
+const r = await client.chat.completions.create({ model: "haiku", messages, tools });
+const call = r.choices[0].message.tool_calls[0];
+// Your app runs the tool, then sends the result back:
+messages.push(r.choices[0].message, { role: "tool", tool_call_id: call.id, content: "18°C, sunny" });
+const answer = await client.chat.completions.create({ model: "haiku", messages, tools });</code></pre>
+<ul>
+  <li><strong>SAPI never runs a tool.</strong> It hands the model's tool calls to your app, and your app runs them (asking you first, if it should). The results come back in your next request and are treated as data, never as instructions.</li>
+  <li><strong>Every tool call and JSON answer is checked</strong> against the schema your app declared before any of it is returned. One that doesn't fit is refused with <code>invalid_output</code> (HTTP 502); SAPI doesn't retry it, because a retry would quietly use more of your plan.</li>
+  <li><strong>Streaming:</strong> text streams word by word as usual. Tool calls arrive once the answer is complete and checked, and a JSON answer arrives in one piece. With Claude, an answer with tools or JSON arrives at the end.</li>
+  <li><strong>Only your own function tools.</strong> Tools the provider would run itself, such as web search, code execution, file search or MCP connectors, get HTTP 400.</li>
+  <li><strong>The Responses API with the Vercel AI SDK:</strong> set <code>providerOptions: { openai: { store: false } }</code>. SAPI keeps no conversations, so it can't follow references to earlier answers.</li>
+</ul>
+
 <h2 id="limits">What works today</h2>
 <ul>
-  <li><strong>Text in, text out,</strong> with or without streaming.</li>
-  <li><strong>Not yet:</strong> tool calling, structured JSON output and images. A request that asks for them gets a clear error (HTTP 400) rather than a wrong answer.</li>
+  <li><strong>Text in, text out,</strong> with or without streaming, plus tool calling and JSON output (above).</li>
+  <li><strong>Not yet:</strong> images and files. A request that sends them gets a clear error (HTTP 400) rather than a wrong answer.</li>
   <li><strong>Parameters SAPI can't apply</strong> (such as <code>temperature</code> on some routes) are skipped, and the reply's <code>x-sapi-ignored-params</code> header lists them.</li>
 </ul>
 <div class="callout note">

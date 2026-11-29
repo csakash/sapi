@@ -31,6 +31,8 @@ for (const t of targets) {
       process.execPath,
       "build",
       "src/cli.ts",
+      // The output-check worker runs in its own thread, so it is a second entry point.
+      "src/output-check-worker.ts",
       "--compile",
       "--no-compile-autoload-dotenv",
       "--no-compile-autoload-bunfig",

@@ -6,7 +6,17 @@
  * Doors never decide identity, scope or routing (ARI-42 AUTH-2): they turn a body into a
  * `ParsedRequest`, and the gateway does the rest.
  */
-import type { CanonicalEvent, CanonicalMessage, FinishReason, GatewayError, Usage } from "../canonical.ts";
+import type {
+  CanonicalEvent,
+  CanonicalMessage,
+  FinishReason,
+  GatewayError,
+  OutputSpec,
+  ToolCall,
+  ToolChoice,
+  ToolSpec,
+  Usage,
+} from "../canonical.ts";
 
 export type DoorName = "chat" | "responses" | "messages";
 
@@ -21,6 +31,19 @@ export type ParsedRequest = {
   includeUsage?: boolean;
   /** Parameters accepted but not honoured, listed back in `x-sapi-ignored-params`. */
   ignoredParams: string[];
+  /** Function tools the caller declared, already checked (Phase 5). */
+  tools?: ToolSpec[];
+  toolChoice?: ToolChoice;
+  parallelToolCalls?: boolean;
+  output?: OutputSpec;
+};
+
+/** The finished answer, for a non-streamed response. Tool calls have passed the output check. */
+export type Answer = {
+  text: string;
+  toolCalls: ToolCall[];
+  finish: FinishReason;
+  usage: Usage | undefined;
 };
 
 export type DoorMeta = {
@@ -43,7 +66,7 @@ export interface Door {
   readonly name: DoorName;
   parse(body: unknown, strictParams: boolean): ParsedRequest;
   /** The whole answer as one JSON body (non-streamed requests). */
-  complete(meta: DoorMeta, text: string, finish: FinishReason, usage: Usage | undefined): unknown;
+  complete(meta: DoorMeta, parsed: ParsedRequest, answer: Answer): unknown;
   stream(meta: DoorMeta, parsed: ParsedRequest): StreamWriter;
   /** The body of an HTTP error response in this door's format, with `sapi_error_kind` added. */
   errorBody(e: GatewayError): unknown;

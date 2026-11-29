@@ -8,6 +8,8 @@
  */
 import { z } from "zod";
 import { type CanonicalEvent, type FinishReason, GatewayError, type LimitWindow } from "../../canonical.ts";
+import { invalidOutput } from "../../output-guard.ts";
+import { type Decoded, decodeEnvelope, type EnvelopeKind } from "../../prompts/tools-v1.ts";
 
 const Init = z.looseObject({
   type: z.literal("system"),
@@ -22,8 +24,15 @@ const StreamEvent = z.looseObject({
   type: z.literal("stream_event"),
   event: z.looseObject({
     type: z.string(),
+    index: z.number().int().min(0).max(1000).optional(),
+    content_block: z.looseObject({ type: z.string(), name: z.string().max(200).optional() }).optional(),
     delta: z
-      .looseObject({ type: z.string().optional(), text: z.string().optional(), stop_reason: z.string().nullish() })
+      .looseObject({
+        type: z.string().optional(),
+        text: z.string().optional(),
+        partial_json: z.string().optional(),
+        stop_reason: z.string().nullish(),
+      })
       .optional(),
   }),
 });
@@ -56,7 +65,10 @@ const Usage = z.looseObject({
 
 const Result = z.looseObject({
   type: z.literal("result"),
+  subtype: z.string().max(64).optional(),
   is_error: z.boolean(),
+  // With --json-schema: the object the model passed to StructuredOutput (checked afterwards).
+  structured_output: z.unknown().optional(),
   result: z.string().optional(),
   stop_reason: z.string().nullish(),
   duration_ms: z.number().optional(),
@@ -92,11 +104,20 @@ export class ClaudeStreamParser {
   private textSeen = false;
   private errorTag: string | undefined;
   private finish: FinishReason = "stop";
+  private progressSent = false;
+  /** Envelope mode: the content blocks the model wrote, as data (never run by anything). */
+  private readonly blocks = new Map<number, { tool: boolean; name: string; json: string }>();
+  private preface = "";
+  private captured = 0;
   /** Set when a rejected window was reported: the time it resets, in ms. */
   exhaustedUntil: number | undefined;
   readonly stats: ParserStats = { lines: 0, dropped: 0 };
 
-  constructor(private readonly opts: { allowStructuredOutput: boolean }) {}
+  /**
+   * `envelope`: the request asked for tools or JSON, so the answer comes back as one structured
+   * object at the end (sapi's envelope), not as streamed text.
+   */
+  constructor(private readonly opts: { allowStructuredOutput: boolean; envelope?: EnvelopeKind | null }) {}
 
   get done(): boolean {
     return this.sawResult;
@@ -173,6 +194,29 @@ export class ClaudeStreamParser {
       return [];
     }
     const ev = r.data.event;
+    if (this.opts.envelope) {
+      // The answer arrives as tool input: StructuredOutput's (sapi's envelope), or a call the model
+      // wrote straight to one of the caller's tools by name. The CLI has no such tool and refuses
+      // to run it ("No such tool available"); sapi only reads what the model asked for. Every call
+      // is checked against the caller's schema afterwards, like any provider's.
+      if (ev.type === "message_delta" && ev.delta?.stop_reason === "max_tokens") this.finish = "length";
+      const i = ev.index ?? 0;
+      if (ev.type === "content_block_start" && ev.content_block)
+        this.blocks.set(i, { tool: ev.content_block.type === "tool_use", name: ev.content_block.name ?? "", json: "" });
+      if (ev.type === "content_block_delta") {
+        const piece = ev.delta?.partial_json ?? (ev.delta?.type === "text_delta" ? (ev.delta.text ?? "") : "");
+        this.captured += piece.length;
+        if (this.captured > 1024 * 1024) throw invalidOutput("the answer is larger than 1 MB");
+        const b = this.blocks.get(i);
+        if (b?.tool && ev.delta?.partial_json !== undefined) b.json += ev.delta.partial_json;
+        else if (ev.delta?.type === "text_delta") this.preface += ev.delta.text ?? "";
+      }
+      if (!this.progressSent && (ev.type === "content_block_start" || ev.type === "content_block_delta")) {
+        this.progressSent = true;
+        return [{ type: "progress" }];
+      }
+      return [];
+    }
     if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && typeof ev.delta.text === "string") {
       if (ev.delta.text.length === 0) return [];
       this.textSeen = true;
@@ -214,10 +258,25 @@ export class ClaudeStreamParser {
     const res = r.data;
     this.stats.apiMs = res.duration_api_ms;
     this.stats.durationMs = res.duration_ms;
-    if (res.is_error) throw this.classifyError(res.result ?? "", res.api_error_status ?? null);
+    // With an envelope, running out of turns means the CLI refused a call and wanted another turn:
+    // either the model called a tool by name (the CLI has none) or its envelope didn't fit.
+    const outOfTurns = this.opts.envelope && res.is_error && res.subtype === "error_max_turns";
+    if (res.is_error && !outOfTurns) throw this.classifyError(res.result ?? "", res.api_error_status ?? null);
     const out: CanonicalEvent[] = [];
-    // Without partial messages the text only arrives in the result.
-    if (!this.textSeen && res.result) out.push({ type: "text", delta: res.result });
+    if (this.opts.envelope) {
+      if (res.stop_reason === "max_tokens") this.finish = "length";
+      const decoded = this.structuredAnswer(this.opts.envelope, outOfTurns ? undefined : res.structured_output);
+      if (!decoded) {
+        if (this.finish === "length") throw invalidOutput("the answer was cut off before it was complete");
+        throw invalidOutput("the model gave no structured answer");
+      }
+      if (decoded.text) out.push({ type: "text", delta: decoded.text });
+      // IDs are placeholders: the output check gives every checked call its own.
+      for (const c of decoded.calls) out.push({ type: "tool_call", call: { id: "pending", ...c } });
+    } else if (!this.textSeen && res.result) {
+      // Without partial messages the text only arrives in the result.
+      out.push({ type: "text", delta: res.result });
+    }
     const u = res.usage;
     out.push({
       type: "usage",
@@ -234,6 +293,29 @@ export class ClaudeStreamParser {
     if (res.stop_reason === "max_tokens") this.finish = "length";
     out.push({ type: "done", finish: this.finish });
     return out;
+  }
+
+  /**
+   * The model's answer in envelope mode: the CLI's validated structured output when there is one;
+   * otherwise the calls the model wrote directly to the caller's tools (with any text before
+   * them), or a StructuredOutput attempt the CLI refused, read leniently. Null when there's none.
+   */
+  private structuredAnswer(kind: EnvelopeKind, structured: unknown): Decoded | null {
+    if (structured !== undefined) return decodeEnvelope(kind, structured);
+    const tools = [...this.blocks.values()].filter((b) => b.tool);
+    const direct = tools.filter((b) => b.name !== "StructuredOutput");
+    if (kind !== "json" && direct.length > 0)
+      return {
+        text: this.preface.trim(),
+        calls: direct.map((b) => ({ name: b.name, arguments: b.json.trim() || "{}" })),
+      };
+    const attempt = tools.find((b) => b.name === "StructuredOutput");
+    if (!attempt) return null;
+    try {
+      return decodeEnvelope(kind, JSON.parse(attempt.json));
+    } catch {
+      return null;
+    }
   }
 
   private classifyError(text: string, apiStatus: number | null): GatewayError {

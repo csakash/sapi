@@ -6,12 +6,16 @@ that a key works everywhere.
 
 | Program | SDK | Endpoints |
 |---|---|---|
-| `python/openai_python.py` | openai-python | Chat Completions (plain and streaming), Responses |
-| `python/anthropic_python.py` | Anthropic Python | Messages (plain and streaming) |
-| `python/langchain_python.py` | LangChain (`langchain-openai`) | Chat Completions (invoke and stream) |
-| `node/openai_node.mjs` | openai-node | Chat Completions (plain and streaming), Responses |
-| `node/anthropic_node.mjs` | Anthropic TypeScript | Messages (plain and streaming) |
-| `node/vercel_ai.mjs` | Vercel AI SDK (`ai`, `@ai-sdk/openai`) | Chat Completions (`generateText`, `streamText`), Responses |
+| `python/openai_python.py` | openai-python | Chat Completions (plain, streaming, a tool call), Responses |
+| `python/anthropic_python.py` | Anthropic Python | Messages (plain, streaming, tool use) |
+| `python/langchain_python.py` | LangChain (`langchain-openai`) | Chat Completions (invoke, stream, `bind_tools`) |
+| `node/openai_node.mjs` | openai-node | Chat Completions (plain, streaming, a tool call), Responses |
+| `node/anthropic_node.mjs` | Anthropic TypeScript | Messages (plain, streaming, tool use) |
+| `node/vercel_ai.mjs` | Vercel AI SDK (`ai`, `@ai-sdk/openai`) | Chat Completions (`generateText`, `streamText`, a tool loop), Responses |
+
+The tool checks ask for the weather in Paris with a `get_weather` tool. sapi hands the model's call
+back to the program, which plays the app: only the Vercel AI SDK check runs the tool (in the
+program) and sends the result back. sapi itself never runs a tool.
 
 ## Run them
 
@@ -48,7 +52,7 @@ The programs read the key from the environment only; never write it into a file 
 
 ## What to expect
 
-- Every call uses your subscription, a few tokens each: about 16 calls for the whole set.
+- Every call uses your subscription, a few tokens each: about 23 calls for the whole set.
 - On the dashboard, the key shows a **New SDK fingerprint** alert the first time it's used by each
   SDK. That alert is meant for keys that turn up in unexpected software, so after a run like this
   it's expected and can be dismissed.

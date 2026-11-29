@@ -31,6 +31,8 @@ export type RequestRecord = {
   reasoningTokens?: number;
   apiEquivUsd?: number;
   ignoredParams?: string[];
+  /** Tool use for this request: counts and checked tool names only, never arguments (LOG-1). */
+  toolCallsJson?: string;
   headers?: Headers;
 };
 
@@ -73,7 +75,7 @@ export function recordRequest(db: Db, r: RequestRecord): number {
     cache_write_tokens: r.cacheWriteTokens ?? null,
     reasoning_tokens: r.reasoningTokens ?? null,
     api_equiv_usd: r.apiEquivUsd ?? null,
-    tool_calls_json: null,
+    tool_calls_json: r.toolCallsJson ?? null,
     ignored_params: r.ignoredParams?.length ? r.ignoredParams.join(",") : null,
     sdk_lang: fp.lang,
     sdk_version: fp.version,

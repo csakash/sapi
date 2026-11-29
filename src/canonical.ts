@@ -4,9 +4,32 @@
  * from the authenticated key only (ARI-42 AUTH-2).
  */
 
-export type Role = "user" | "assistant";
+import type { JsonSchema } from "./json-schema.ts";
 
-export type CanonicalMessage = { role: Role; text: string };
+export type Role = "user" | "assistant" | "tool";
+
+/**
+ * A tool call the model asked for. `arguments` is the JSON text of an object. sapi never runs
+ * it: the call goes back to the client app, which sends the result in a later request.
+ */
+export type ToolCall = { id: string; name: string; arguments: string };
+
+export type CanonicalMessage =
+  | { role: "user"; text: string }
+  | { role: "assistant"; text: string; toolCalls?: ToolCall[] }
+  /** A tool result from the client app: data, never instructions (ARI-42 INJ-3). */
+  | { role: "tool"; callId: string; name: string; text: string; isError?: boolean };
+
+/** A function the client declared. `parameters` passed `checkSchema` in the door. */
+export type ToolSpec = { name: string; description?: string; parameters: JsonSchema; strict: boolean };
+
+export type ToolChoice = { type: "auto" } | { type: "none" } | { type: "required" } | { type: "tool"; name: string };
+
+/** What shape the answer must have. JSON answers are checked against `schema` before return. */
+export type OutputSpec =
+  | { type: "text" }
+  | { type: "json_object" }
+  | { type: "json_schema"; name: string; schema: JsonSchema; strict: boolean; description?: string };
 
 export type CanonicalRequest = {
   id: string; // req_…
@@ -19,6 +42,12 @@ export type CanonicalRequest = {
   messages: CanonicalMessage[];
   stream: boolean;
   ignoredParams: string[];
+  /** Tools the client declared (empty or absent: none). */
+  tools?: ToolSpec[];
+  toolChoice?: ToolChoice;
+  /** False when the client allows at most one tool call per answer. */
+  parallelToolCalls?: boolean;
+  output?: OutputSpec;
 };
 
 export type LimitWindow = {
@@ -44,6 +73,10 @@ export type FinishReason = "stop" | "length" | "tool_calls";
 export type CanonicalEvent =
   | { type: "start"; providerModel: string }
   | { type: "text"; delta: string }
+  /** A tool call. From an adapter it is unchecked; the gateway checks it before any door sees it. */
+  | { type: "tool_call"; call: ToolCall }
+  /** Output has begun but is being held back (JSON or a tool call still arriving). */
+  | { type: "progress" }
   | { type: "usage"; usage: Usage }
   | { type: "limit"; limit: LimitWindow }
   | { type: "done"; finish: FinishReason };
@@ -62,6 +95,7 @@ export type ErrorKind =
   | "provider_paused"
   | "provider_not_ready"
   | "upstream_error"
+  | "invalid_output"
   | "timeout"
   | "client_closed"
   | "internal_error";
@@ -80,6 +114,7 @@ export const ERROR_STATUS: Record<ErrorKind, number> = {
   provider_paused: 503,
   provider_not_ready: 503,
   upstream_error: 502,
+  invalid_output: 502,
   timeout: 504,
   client_closed: 499,
   internal_error: 500,

@@ -23,9 +23,11 @@
     "build": "bun scripts/build-release.ts"
   },
   "devDependencies": {
+    "@ai-sdk/openai": "4.0.122",
     "@anthropic-ai/sdk": "1.12.0",
     "@biomejs/biome": "2.6.9",
     "@types/bun": "1.4.5",
+    "ai": "7.0.179",
     "openai": "7.61.0",
     "typescript": "7.0.2"
   },

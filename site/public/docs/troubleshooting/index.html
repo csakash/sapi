@@ -46,18 +46,23 @@ sapi alerts     # anything unusual from the last 7 days</code></pre>
     <tr><td><code>unauthorized</code> (401)</td><td>No valid SAPI key: it was missing, turned off, expired or replaced</td><td>Check the key the app sends; if it's lost, rotate it</td></tr>
     <tr><td><code>forbidden</code> (403)</td><td>The key can't use this model or subscription, or a web page made the call</td><td>Widen the key's scope, or call SAPI from the app itself</td></tr>
     <tr><td><code>not_found</code> (404)</td><td>No such address or model name</td><td>Use a name from <code>GET /v1/models</code></td></tr>
-    <tr><td><code>bad_request</code> (400)</td><td>The request didn't fit the API, or asked for tools, images or JSON output</td><td>Check the SDK version and what the app sends</td></tr>
+    <tr><td><code>bad_request</code> (400)</td><td>The request didn't fit the API, sent images or files, or declared a tool the provider would run itself (web search, code execution, MCP)</td><td>Check the SDK version and what the app sends; declare your own function tools instead</td></tr>
     <tr><td><code>rate_limited</code> (429)</td><td>The app went over its per-minute or at-once limit</td><td>Slow it down, or raise its limit</td></tr>
     <tr><td><code>client_budget_exceeded</code> (429)</td><td>The app used up its daily budget</td><td>Raise the budget, or wait until midnight</td></tr>
     <tr><td><code>provider_window_exhausted</code> (429)</td><td>Your plan's usage limit is reached</td><td>Wait for the reset shown on the dashboard, or use the other subscription</td></tr>
     <tr><td><code>provider_paused</code> (503)</td><td>That subscription was paused with a kill switch</td><td><code>sapi resume</code>, or the switch on the dashboard</td></tr>
     <tr><td><code>provider_not_ready</code> (503)</td><td>Not signed in, or a readiness check failed</td><td>Run <code>sapi doctor</code></td></tr>
     <tr><td><code>upstream_error</code> (502)</td><td>The provider failed, or answered with something unusable</td><td>Retry; if it keeps happening, run <code>sapi doctor</code></td></tr>
+    <tr><td><code>invalid_output</code> (502)</td><td>The model's tool call or JSON answer didn't match the schema your app declared, so SAPI refused it</td><td>Retry; if it keeps happening, simplify the schema</td></tr>
     <tr><td><code>timeout</code> (504)</td><td>No reply in time</td><td>Retry, or raise the timeout in the config</td></tr>
   </tbody>
 </table>
 
 <h2 id="common">Common questions</h2>
+<h3>A tool call or JSON answer fails with <code>invalid_output</code></h3>
+<p>SAPI checks every tool call and JSON answer against the schema your app sent, and refuses one that doesn't fit rather than pass it on. The message names the tool and the part of the schema that failed. Retry first; models occasionally slip. If it keeps happening, make the schema simpler or describe the fields more clearly. A model that calls tools your app never offered may be reacting to text in its input, so check what the conversation feeds it.</p>
+<h3>"sapi is stateless: send the items themselves, not item_reference"</h3>
+<p>Your SDK is pointing back at an earlier answer instead of sending it again. SAPI keeps no conversations. With the Vercel AI SDK's Responses model, set <code>providerOptions: { openai: { store: false } }</code>; in other SDKs, send <code>store: false</code>.</p>
 <h3>"Claude isn't signed in for sapi"</h3>
 <p>Run <code>sapi login claude</code>. SAPI uses its own Claude profile, so signing in to the Claude app or your own <code>claude</code> tool doesn't count.</p>
 <h3>The <code>sapi</code> command isn't found</h3>

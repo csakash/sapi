@@ -2,26 +2,69 @@
  * OpenAI Chat Completions entry point (plan §8). Translates the request into the internal format
  * and the internal events back into OpenAI's JSON or SSE shapes.
  *
- * Phase 1 supports text chat. Tools, JSON-schema output and images are refused with a clear 400
- * until the phases that add them (imitated tools and schema validation land in Phase 5).
- * Parameters the provider can't honour are dropped and listed in `x-sapi-ignored-params`, or
- * refused when `strict_params` is on.
+ * Text chat, function tools (`tools`, `tool_choice` including `allowed_tools`,
+ * `parallel_tool_calls`) and JSON output (`response_format` `json_object` or `json_schema`).
+ * sapi never runs a tool: calls go back to the caller, and results come back as `tool` messages.
+ * Images, audio, custom tools, the legacy `functions` and hosted web search are refused with a
+ * clear 400. Parameters the provider can't honour are dropped and listed in
+ * `x-sapi-ignored-params`, or refused when `strict_params` is on.
  */
 import { z } from "zod";
-import type { CanonicalEvent, CanonicalMessage, ErrorKind, FinishReason, Usage } from "../canonical.ts";
+import type {
+  CanonicalEvent,
+  CanonicalMessage,
+  ErrorKind,
+  FinishReason,
+  OutputSpec,
+  ToolCall,
+  ToolChoice,
+  ToolSpec,
+  Usage,
+} from "../canonical.ts";
 import { GatewayError } from "../canonical.ts";
 import { invalidRequest, SSE_DONE, safeName, sse, unhandledParams } from "./common.ts";
-import type { Door, DoorMeta, ParsedRequest, StreamWriter } from "./types.ts";
+import {
+  allowedSubset,
+  checkConversation,
+  callId as checkedCallId,
+  checkToolSet,
+  customToolError,
+  historyCall,
+  hostedToolError,
+  jsonSchemaOutput,
+  namedChoice,
+  toolSpec,
+} from "./tools.ts";
+import type { Answer, Door, DoorMeta, ParsedRequest, StreamWriter } from "./types.ts";
 
 const TextPart = z.looseObject({ type: z.literal("text"), text: z.string() });
 const Content = z.union([z.string(), z.array(z.looseObject({ type: z.string() })), z.null()]);
+
+const HistoryToolCall = z.looseObject({
+  id: z.unknown(),
+  type: z.string().optional(),
+  function: z.looseObject({ name: z.unknown(), arguments: z.unknown() }).optional(),
+});
 
 const Message = z.looseObject({
   role: z.enum(["system", "developer", "user", "assistant", "tool", "function"]),
   content: Content.optional(),
   name: z.string().max(64).optional(),
-  tool_calls: z.array(z.unknown()).optional(),
+  tool_calls: z.array(HistoryToolCall).max(256).nullish(),
+  tool_call_id: z.unknown().optional(),
   function_call: z.unknown().optional(),
+});
+
+const Tool = z.looseObject({
+  type: z.string(),
+  function: z
+    .looseObject({
+      name: z.unknown(),
+      description: z.unknown().optional(),
+      parameters: z.unknown().optional(),
+      strict: z.boolean().nullish(),
+    })
+    .optional(),
 });
 
 const ChatRequest = z.looseObject({
@@ -30,16 +73,18 @@ const ChatRequest = z.looseObject({
   stream: z.boolean().optional(),
   stream_options: z.looseObject({ include_usage: z.boolean().optional() }).nullish(),
   n: z.number().int().nullish(),
-  tools: z.array(z.unknown()).nullish(),
+  tools: z.array(Tool).max(1000).nullish(),
   tool_choice: z.unknown().optional(),
+  parallel_tool_calls: z.boolean().nullish(),
   functions: z.array(z.unknown()).nullish(),
-  response_format: z.looseObject({ type: z.string() }).nullish(),
+  function_call: z.unknown().optional(),
+  response_format: z.looseObject({ type: z.string(), json_schema: z.looseObject({}).optional() }).nullish(),
   modalities: z.array(z.string()).nullish(),
   audio: z.unknown().optional(),
   web_search_options: z.unknown().optional(),
 });
 
-/** Accepted, but the Claude CLI can't honour them: listed back to the caller. */
+/** Accepted, but the provider can't honour them: listed back to the caller. */
 const IGNORABLE = new Set([
   "temperature",
   "top_p",
@@ -56,7 +101,6 @@ const IGNORABLE = new Set([
   "metadata",
   "store",
   "service_tier",
-  "parallel_tool_calls",
   "reasoning_effort",
   "prediction",
   "verbosity",
@@ -71,6 +115,7 @@ const HANDLED = new Set([
   "n",
   "tools",
   "tool_choice",
+  "parallel_tool_calls",
   "functions",
   "function_call",
   "response_format",
@@ -99,22 +144,92 @@ function textOf(content: z.infer<typeof Content> | undefined, where: string): st
   return parts.join("\n");
 }
 
+function parseTools(raw: z.infer<typeof Tool>[] | null | undefined): ToolSpec[] {
+  if (!raw) return [];
+  const tools = raw.map((t, i) => {
+    const where = `tools[${i}]`;
+    if (t.type === "custom") throw customToolError(where);
+    if (t.type !== "function") throw hostedToolError(t.type, where);
+    if (!t.function)
+      throw new GatewayError("bad_request", `Invalid request: ${where}.function is required.`, { param: where });
+    return toolSpec(
+      {
+        name: t.function.name,
+        description: t.function.description,
+        parameters: t.function.parameters,
+        strict: t.function.strict ?? false,
+      },
+      where,
+    );
+  });
+  return checkToolSet(tools);
+}
+
+/** `tool_choice` in Chat Completions form. May narrow the tool list (`allowed_tools`). */
+function parseChoice(raw: unknown, tools: ToolSpec[]): { tools: ToolSpec[]; choice: ToolChoice } {
+  const param = "tool_choice";
+  if (raw === undefined || raw === null) return { tools, choice: { type: tools.length ? "auto" : "none" } };
+  if (raw === "none" || raw === "auto" || raw === "required") {
+    if (raw === "required" && tools.length === 0)
+      throw new GatewayError("bad_request", 'tool_choice "required" needs at least one tool.', { param });
+    return { tools, choice: { type: raw } };
+  }
+  const c = z.looseObject({ type: z.string() }).safeParse(raw);
+  if (!c.success)
+    throw new GatewayError("bad_request", "Invalid request: tool_choice isn't a valid choice.", { param });
+  const obj = raw as Record<string, unknown>;
+  if (c.data.type === "function") {
+    const f = z.looseObject({ name: z.unknown() }).safeParse(obj.function);
+    return { tools, choice: namedChoice(tools, f.success ? f.data.name : undefined, param) };
+  }
+  if (c.data.type === "allowed_tools") {
+    const a = z
+      .looseObject({
+        mode: z.enum(["auto", "required"]),
+        tools: z
+          .array(z.looseObject({ type: z.string(), function: z.looseObject({ name: z.unknown() }).optional() }))
+          .max(1000),
+      })
+      .safeParse(obj.allowed_tools);
+    if (!a.success) throw new GatewayError("bad_request", "Invalid request: tool_choice.allowed_tools.", { param });
+    for (const t of a.data.tools) if (t.type !== "function") throw hostedToolError(t.type, param);
+    const subset = allowedSubset(
+      tools,
+      a.data.tools.map((t) => t.function?.name),
+      param,
+    );
+    return { tools: subset, choice: { type: a.data.mode } };
+  }
+  if (c.data.type === "custom") throw customToolError(param);
+  throw hostedToolError(c.data.type, param);
+}
+
+function parseFormat(raw: z.infer<typeof ChatRequest>["response_format"]): OutputSpec | undefined {
+  if (!raw || raw.type === "text") return undefined;
+  if (raw.type === "json_object") return { type: "json_object" };
+  if (raw.type === "json_schema") {
+    if (!raw.json_schema)
+      throw new GatewayError("bad_request", "Invalid request: response_format.json_schema is required.", {
+        param: "response_format",
+      });
+    return jsonSchemaOutput(raw.json_schema, "response_format.json_schema");
+  }
+  throw new GatewayError("bad_request", `response_format "${safeName(raw.type)}" isn't supported.`, {
+    param: "response_format",
+  });
+}
+
 export function parseChatRequest(body: unknown, strictParams: boolean): ParsedChat {
   const r = ChatRequest.safeParse(body);
   if (!r.success) throw invalidRequest(r.error);
   const req = r.data;
   if (req.n !== undefined && req.n !== null && req.n !== 1)
     throw new GatewayError("bad_request", "Only n = 1 is supported.", { param: "n" });
-  if ((req.tools && req.tools.length > 0) || (req.functions && req.functions.length > 0)) {
-    throw new GatewayError("bad_request", "Tool calling isn't supported by sapi yet (planned).", { param: "tools" });
-  }
-  if (req.response_format && req.response_format.type !== "text") {
+  if ((req.functions && req.functions.length > 0) || (req.function_call !== undefined && req.function_call !== null)) {
     throw new GatewayError(
       "bad_request",
-      "Structured output (response_format) isn't supported by sapi yet (planned).",
-      {
-        param: "response_format",
-      },
+      "The legacy functions and function_call parameters aren't supported; use tools and tool_choice.",
+      { param: req.functions?.length ? "functions" : "function_call" },
     );
   }
   if (req.modalities?.some((m) => m !== "text") || req.audio !== undefined) {
@@ -123,6 +238,9 @@ export function parseChatRequest(body: unknown, strictParams: boolean): ParsedCh
   if (req.web_search_options !== undefined) {
     throw new GatewayError("bad_request", "Hosted web search isn't supported.", { param: "web_search_options" });
   }
+  const declared = parseTools(req.tools);
+  const { tools, choice } = parseChoice(req.tool_choice, declared);
+  const output = parseFormat(req.response_format);
 
   const unknownOrIgnored = unhandledParams(body, HANDLED, strictParams);
 
@@ -130,18 +248,34 @@ export function parseChatRequest(body: unknown, strictParams: boolean): ParsedCh
   const messages: CanonicalMessage[] = [];
   req.messages.forEach((m, i) => {
     const where = `messages[${i}]`;
-    if (m.role === "tool" || m.role === "function" || (m.tool_calls && m.tool_calls.length > 0) || m.function_call) {
-      throw new GatewayError("bad_request", "Tool messages aren't supported by sapi yet (planned).", { param: where });
+    if (m.role === "function" || (m.function_call !== undefined && m.function_call !== null)) {
+      throw new GatewayError("bad_request", "Legacy function messages aren't supported; use tool messages.", {
+        param: where,
+      });
+    }
+    if (m.role === "tool") {
+      messages.push({
+        role: "tool",
+        callId: checkedCallId(m.tool_call_id, `${where}.tool_call_id`),
+        name: "",
+        text: textOf(m.content, where),
+      });
+      return;
     }
     const text = textOf(m.content, where);
     if (m.role === "system" || m.role === "developer") systemParts.push(text);
-    else messages.push({ role: m.role, text });
+    else if (m.role === "assistant") {
+      const calls: ToolCall[] = (m.tool_calls ?? []).map((c, j) => {
+        const at = `${where}.tool_calls[${j}]`;
+        if (c.type !== undefined && c.type !== "function") throw customToolError(at);
+        return historyCall(c.id, c.function?.name, c.function?.arguments, at);
+      });
+      messages.push(calls.length ? { role: "assistant", text, toolCalls: calls } : { role: "assistant", text });
+    } else messages.push({ role: "user", text });
   });
   if (messages.length === 0)
     throw new GatewayError("bad_request", "At least one user message is required.", { param: "messages" });
-  if (messages[messages.length - 1]!.role !== "user") {
-    throw new GatewayError("bad_request", "The last message must be from the user.", { param: "messages" });
-  }
+  checkConversation(messages, "messages");
   const out: ParsedChat = {
     alias: req.model,
     messages,
@@ -150,6 +284,12 @@ export function parseChatRequest(body: unknown, strictParams: boolean): ParsedCh
     ignoredParams: unknownOrIgnored,
   };
   if (systemParts.length) out.system = systemParts.join("\n\n");
+  if (tools.length) {
+    out.tools = tools;
+    out.toolChoice = choice;
+    out.parallelToolCalls = req.parallel_tool_calls !== false;
+  }
+  if (output) out.output = output;
   return out;
 }
 
@@ -178,16 +318,27 @@ function usageJson(u: Usage | undefined) {
   };
 }
 
-export function completionJson(meta: ChatMeta, text: string, finish: FinishReason, usage: Usage | undefined) {
+const toolCallJson = (c: ToolCall) => ({
+  id: c.id,
+  type: "function",
+  function: { name: c.name, arguments: c.arguments },
+});
+
+export function completionJson(meta: ChatMeta, answer: Answer) {
+  const calls = answer.toolCalls;
+  const message: Record<string, unknown> = {
+    role: "assistant",
+    content: calls.length && !answer.text ? null : answer.text,
+    refusal: null,
+  };
+  if (calls.length) message.tool_calls = calls.map(toolCallJson);
   return {
     id: meta.id,
     object: "chat.completion",
     created: meta.created,
     model: meta.model,
-    choices: [
-      { index: 0, message: { role: "assistant", content: text, refusal: null }, logprobs: null, finish_reason: finish },
-    ],
-    usage: usageJson(usage) ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+    choices: [{ index: 0, message, logprobs: null, finish_reason: answer.finish }],
+    usage: usageJson(answer.usage) ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
     system_fingerprint: null,
   };
 }
@@ -207,6 +358,7 @@ function chunk(meta: ChatMeta, delta: Record<string, unknown>, finish: FinishRea
 export class ChatStreamWriter implements StreamWriter {
   private started = false;
   private usage: Usage | undefined;
+  private calls = 0;
 
   constructor(
     private readonly meta: ChatMeta,
@@ -219,11 +371,14 @@ export class ChatStreamWriter implements StreamWriter {
 
   frames(ev: CanonicalEvent): Uint8Array[] {
     const out: Uint8Array[] = [];
-    if (!this.started && (ev.type === "text" || ev.type === "done")) {
+    if (!this.started && (ev.type === "text" || ev.type === "tool_call" || ev.type === "done")) {
       this.started = true;
       out.push(sse(chunk(this.meta, { role: "assistant", content: "" }, null)));
     }
     if (ev.type === "text") out.push(sse(chunk(this.meta, { content: ev.delta }, null)));
+    // A call is sent whole, once it has passed the output check: id, name and all its arguments.
+    if (ev.type === "tool_call")
+      out.push(sse(chunk(this.meta, { tool_calls: [{ index: this.calls++, ...toolCallJson(ev.call) }] }, null)));
     if (ev.type === "usage") this.usage = ev.usage;
     if (ev.type === "done") {
       out.push(sse(chunk(this.meta, {}, ev.finish)));
@@ -278,7 +433,7 @@ export function openAiError(e: GatewayError) {
 export const chatDoor: Door = {
   name: "chat",
   parse: parseChatRequest,
-  complete: (meta, text, finish, usage) => completionJson(chatMeta(meta), text, finish, usage),
+  complete: (meta, _parsed, answer) => completionJson(chatMeta(meta), answer),
   stream: (meta, parsed) => new ChatStreamWriter(chatMeta(meta), parsed.includeUsage === true),
   errorBody: openAiError,
 };

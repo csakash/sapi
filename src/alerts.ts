@@ -137,7 +137,7 @@ export function computeAlerts(db: Db, now = Date.now(), inputs: AlertInputs = {}
   // Refused requests from the request log: budgets, rate limits, provider usage limits.
   const refused = db
     .query(
-      "SELECT client_id, provider, error_kind, received_at FROM requests WHERE received_at >= ? AND error_kind IN ('client_budget_exceeded', 'rate_limited', 'provider_window_exhausted')",
+      "SELECT client_id, provider, error_kind, received_at FROM requests WHERE received_at >= ? AND error_kind IN ('client_budget_exceeded', 'rate_limited', 'provider_window_exhausted', 'invalid_output')",
     )
     .all(since) as Array<{ client_id: string; provider: string | null; error_kind: string; received_at: number }>;
   for (const [, g] of groupBy(
@@ -167,6 +167,23 @@ export function computeAlerts(db: Db, now = Date.now(), inputs: AlertInputs = {}
       severity: "warning",
       title: "Rate limit reached",
       text: `${clientName(g.first.client_id)} was refused ${plural(g.count, "time")} in an hour by its rate limit or concurrency cap.`,
+      at: g.at,
+      count: g.count,
+    });
+  }
+  // Answers that failed the output check (OUT-1): a tool call or JSON that broke the declared
+  // schema. A model that keeps calling tools it wasn't given may be following injected text.
+  for (const [, g] of groupBy(
+    refused.filter((r) => r.error_kind === "invalid_output"),
+    (r) => `${r.client_id}|${r.provider ?? ""}|${floorTo(r.received_at, HOUR)}`,
+    (r) => r.received_at,
+  )) {
+    out.push({
+      id: `invalid:${g.first.client_id}:${String(g.first.provider ?? "").slice(0, 20)}:${floorTo(g.first.received_at, HOUR)}`,
+      rule: "invalid_output",
+      severity: "serious",
+      title: "Invalid model output",
+      text: `${plural(g.count, "answer")} from ${providerName(g.first.provider ?? "")} to ${clientName(g.first.client_id)} failed sapi's output check (a tool call or JSON that didn't match the declared schema) and ${g.count === 1 ? "was" : "were"} refused with 502. If the model calls tools it wasn't given, it may be following instructions hidden in its input.`,
       at: g.at,
       count: g.count,
     });

@@ -7,6 +7,7 @@
  * left sapi. Tokens are built at runtime and are never real credentials.
  */
 import type { EgressFetch, EgressInit } from "../../src/egress-fetch.ts";
+import { exampleFor } from "../../src/providers/fake/adapter.ts";
 import { MODELS_URL, RESPONSES_URL } from "../../src/providers/chatgpt-sub/manifest.ts";
 import { AUTH_ORIGIN, DISCOVERY_URL, TOKEN_URL } from "../../src/providers/chatgpt-sub/oauth.ts";
 import type { Session } from "../../src/providers/chatgpt-sub/session.ts";
@@ -73,6 +74,60 @@ export function echoFrames(body: Record<string, unknown>): string[] {
   return frames;
 }
 
+type Item = { type?: string; role?: string; content?: string; output?: string; call_id?: string };
+
+/**
+ * Tool calling and JSON answers, as OpenAI streams them: with tools and a user message last, a
+ * function call (arguments built from the tool's schema, sent in pieces); after a
+ * function_call_output, "chatgpt: result: <output>"; with text.format json_schema, JSON built
+ * from the schema. A last user message "!badargs" or "!undeclared" asks for a bad call.
+ */
+export function toolFrames(body: Record<string, unknown>): string[] {
+  const input = body.input as Item[];
+  const last = input[input.length - 1]!;
+  const tools = (body.tools ?? []) as Array<{ name: string; parameters: Record<string, unknown> }>;
+  const choice = body.tool_choice as string | { name?: string } | undefined;
+  const format = (body.text as { format?: { type: string; schema?: Record<string, unknown> } } | undefined)?.format;
+  const frames = [sseFrame({ type: "response.created", response: { id: "resp_up", model: body.model } })];
+  const done = () =>
+    sseFrame({
+      type: "response.completed",
+      response: { id: "resp_up", model: body.model, usage: { input_tokens: 20, output_tokens: 9 } },
+    });
+  const text = (t: string) => {
+    for (let i = 0; i < t.length; i += 6)
+      frames.push(sseFrame({ type: "response.output_text.delta", delta: t.slice(i, i + 6), item_id: "msg_up" }));
+  };
+  const userText = last.type === "function_call_output" ? "" : (last.content ?? "");
+  if (tools.length && choice !== "none" && last.type !== "function_call_output") {
+    const forced = typeof choice === "object" ? choice.name : undefined;
+    const tool = tools.find((t) => t.name === forced) ?? tools[0]!;
+    const name = userText === "!undeclared" ? "rm_everything" : tool.name;
+    const args = JSON.stringify(userText === "!badargs" ? { unexpected: true } : exampleFor(tool.parameters));
+    const item = { type: "function_call", id: "fc_up", call_id: "call_upstream_1", name, arguments: "", status: "in_progress" };
+    frames.push(sseFrame({ type: "response.output_item.added", output_index: 0, item }));
+    for (let i = 0; i < args.length; i += 5)
+      frames.push(sseFrame({ type: "response.function_call_arguments.delta", item_id: "fc_up", delta: args.slice(i, i + 5) }));
+    frames.push(
+      sseFrame({
+        type: "response.output_item.done",
+        output_index: 0,
+        item: { ...item, arguments: args, status: "completed" },
+      }),
+    );
+    frames.push(done());
+    return frames;
+  }
+  if (format?.type === "json_schema") text(JSON.stringify(userText === "!badjson" ? { unexpected: true } : exampleFor(format.schema ?? {})));
+  else if (format?.type === "json_object") text(JSON.stringify({ answer: userText }));
+  else text(last.type === "function_call_output" ? `chatgpt: result: ${last.output}` : `chatgpt: ${userText}`);
+  frames.push(done());
+  return frames;
+}
+
+const usesToolsOrJson = (body: Record<string, unknown>) =>
+  body.tools !== undefined || body.text !== undefined || (body.input as Item[]).some((i) => i.type && i.type !== "message");
+
 export const jsonResponse = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
 
@@ -108,7 +163,8 @@ export function fakeOpenAi(up: Upstream = {}, jwks?: unknown) {
     if (init.signal?.aborted) throw init.signal.reason;
     if (url === RESPONSES_URL && call.method === "POST") {
       const body = JSON.parse(init.body ?? "{}");
-      return up.responses ? up.responses(body, responsesN++) : sseResponse(echoFrames(body));
+      if (up.responses) return up.responses(body, responsesN++);
+      return sseResponse(usesToolsOrJson(body) ? toolFrames(body) : echoFrames(body));
     }
     if (url === MODELS_URL)
       return jsonResponse({

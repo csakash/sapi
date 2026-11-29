@@ -43,6 +43,22 @@ customers.
   rate limits, usage limits, bad keys, refused cross-site requests, failed dashboard sign-ins,
   request spikes, new SDK fingerprints, an unsafe Claude start and log tampering. Refused
   Host/Origin requests are now recorded (throttled). `scripts/e2e/dashboard-demo.ts`.
+- Phase 5: tool calling and structured JSON output, for all three API formats and both
+  subscriptions. Chat Completions takes `tools`, `tool_choice` (including `allowed_tools`),
+  `parallel_tool_calls`, `response_format` (`json_object`, `json_schema`), assistant `tool_calls`
+  and `tool` messages; Responses takes function `tools`, `tool_choice`, `parallel_tool_calls`,
+  `text.format`, `function_call` and `function_call_output` items; Messages takes client `tools`,
+  `tool_choice` (`auto`, `any`, `tool`, `none`, `disable_parallel_tool_use`), `output_config.format`,
+  `tool_use` and `tool_result` blocks. Streamed and not, in each API's own event shapes. sapi never
+  runs a tool: calls go back to the app. Every tool call and JSON answer is checked against the
+  app's schema first (an in-tree JSON Schema checker, run in a worker thread with a time limit);
+  one that doesn't fit is refused with the new 502 `invalid_output`. ChatGPT uses OpenAI's own
+  function calling; Claude imitates it through the CLI's `--json-schema` with fixed envelopes. The
+  request log records tool use as counts and checked tool names only, and a thirteenth alert,
+  "Invalid model output", fires on refused answers. Contract tests with openai-node and -python,
+  LangChain, both Anthropic SDKs and the Vercel AI SDK; security evals in
+  `test/security/tools.test.ts`; `scripts/e2e/real-tools.ts` runs the round trips against real
+  subscriptions. The examples gained a tool call each.
 - `examples/`: one small program per supported SDK (openai-python, openai-node, Anthropic Python
   and TypeScript, LangChain, Vercel AI SDK) and `examples/run.sh` to run them all with a client
   key. Their SDKs are locked like sapi's own: exact versions with hashes, at least 7 days old,
@@ -68,6 +84,13 @@ customers.
 - The dashboard is tidier: one line per alert and check (details on hover or click), short helper
   text, alerts first on Providers & security, and a two-line status in the menu.
 
+- Requests with tools the provider would run itself (web search, file search, code execution, MCP
+  connectors, shell, Anthropic's bash and text editor, …), custom free-form tools or the legacy
+  `functions` parameter are still refused with 400, now with a message saying why. A Responses
+  `item_reference` gets a stateless hint (with the Vercel AI SDK, set `store: false`).
+- `parallel_tool_calls` and `tool_choice` are honoured now, so they're no longer listed in
+  `x-sapi-ignored-params`.
+
 ### Removed
 - GitHub Actions workflows (CI, CodeQL, gitleaks, dependency review, Scorecard, ARI-42 gate), at
   the owner's request. `bun run ci` runs the same checks locally: install with the lockfile,
@@ -75,6 +98,17 @@ customers.
   gate, gitleaks and the sign-off check.
 
 ### AI changes
+- Tool calling and JSON output (Phase 5) add no provider, model or host, and sapi runs no tools.
+  What reaches the providers grows: the tools an app declares (names, descriptions, parameter
+  schemas), its JSON schema, and the tool calls and results in its conversation. ChatGPT gets them
+  as Responses `tools`, `tool_choice`, `text.format` and function-call items (function tools only;
+  never a tool OpenAI would run). Claude gets them in the system-prompt file and the prompt, through
+  the new templates `tools-v1` and `transcript-v2`; plain chats keep `transcript-v1` byte for byte.
+- The Claude child, for tool and JSON requests only, gets `--json-schema` with one of three fixed
+  envelopes from sapi's source, which gives it the CLI's own output-only `StructuredOutput` tool.
+  The init check allows exactly that tool for those requests and nothing else; the child still
+  has no tool that can act. When the model writes a call straight to an app's tool by name, the CLI
+  refuses it (it has no such tool) and sapi reads the call from the stream for the output check.
 - The dashboard (Phase 4) adds no provider, model, host or tool. It shows request metadata in a
   browser on loopback; prompts and replies are still never stored.
 - Provider `chatgpt-sub`: the ChatGPT subscription through Sign in with ChatGPT. sapi itself (no
